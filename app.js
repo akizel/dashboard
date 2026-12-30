@@ -1,4 +1,6 @@
 "use strict";
+// Never run inside another website's page, where someone could trick you into pressing a button
+if (top !== self) { document.body.replaceChildren(); throw new Error("The dashboard doesn't open inside other pages."); }
 const REPO = "akizel/my-website";
 const BRANCH = "main";
 const SITE = "https://akiduggar.com";
@@ -230,7 +232,13 @@ $("connectForm").addEventListener("submit", function (e) {
             await load();
         } catch (err) { token = ""; throw err; }
         loaded = true;
-        ($("remember").checked ? localStorage : sessionStorage).setItem("dash-token", token);
+        const keep = $("remember").checked ? localStorage : sessionStorage;
+        const other = keep === localStorage ? sessionStorage : localStorage;
+        keep.setItem("dash-token", token);
+        if (brevoKey) keep.setItem("dash-brevo", brevoKey);
+        // Leave no older copy of either key behind
+        other.removeItem("dash-token");
+        other.removeItem("dash-brevo");
         $("token").value = "";
         location.hash = "posts";
         await route();
@@ -243,6 +251,15 @@ $("signOut").addEventListener("click", function () {
     token = ""; loaded = false; posts = []; settings = null;
     location.hash = "";
     route();
+});
+
+// Signing out in one tab signs out the others too
+addEventListener("storage", function (e) {
+    if (e.storageArea !== localStorage || !token || sessionStorage.getItem("dash-token")) return;
+    if ((e.key === "dash-token" && !e.newValue) || e.key === null) {
+        token = ""; brevoKey = ""; mail = null; loaded = false; posts = []; settings = null;
+        route();
+    }
 });
 
 /* ---------- List of posts ---------- */
