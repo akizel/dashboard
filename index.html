@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <meta name="robots" content="noindex, nofollow"/>
 <meta name="referrer" content="no-referrer"/>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://raw.githubusercontent.com; connect-src https://api.github.com https://akiduggar.com; form-action 'none'; base-uri 'none'"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://raw.githubusercontent.com https://akiduggar.com; connect-src https://api.github.com https://akiduggar.com https://api.brevo.com; form-action 'none'; base-uri 'none'"/>
 <title>Dashboard | Akhil Jain</title>
-<link rel="stylesheet" href="style.css?v=2"/>
+<link rel="stylesheet" href="style.css?v=3"/>
 </head>
 <body>
 
@@ -79,15 +79,69 @@
 
 <section id="v-newsletter" class="narrow" hidden>
   <h1>Newsletter</h1>
-  <h2>Send a reflection</h2>
-  <p>Pick a published post and this turns it into an email. You send it from your own mailbox, because Web3Forms collects sign-ups but can't send to them.</p>
-  <label for="mailPost">Post</label>
-  <select id="mailPost"></select>
-  <div id="mailBox" hidden>
-    <div class="mail"><p class="mail-subject" id="mailSubject"></p><div class="prose" id="mailBody"></div></div>
-    <div class="row"><button class="btn" id="copyMail">Copy the email</button><a class="btn plain" id="openGmail" target="_blank" rel="noopener">Open Gmail</a></div>
-    <p class="hint">Copy the email, open Gmail, and paste. Put your own address in To and your readers in <b>Bcc</b>, so they can't see each other.</p>
+  <div id="mailStep" aria-live="polite"></div>
+
+  <div id="mailKey" hidden>
+    <h2>Step 1 of 3: connect Brevo</h2>
+    <p>Your Titan mailbox is made for personal email, not for sending to a list. Brevo does that part: it sends as aki@akiduggar.com, handles unsubscribes, and replies still arrive in your Titan inbox.</p>
+    <ol>
+      <li><a href="https://onboarding.brevo.com/account/register" target="_blank" rel="noopener">Create a free Brevo account</a> with aki@akiduggar.com. If it offers to set up your domain, skip that. You'll do it here next.</li>
+      <li>Open <a href="https://app.brevo.com/settings/keys/api" target="_blank" rel="noopener">API keys</a> in Brevo, choose <b>Generate a new API key</b>, and copy it.</li>
+      <li>Paste it here.</li>
+    </ol>
+    <form id="brevoForm">
+      <label for="brevoKey">Your Brevo key</label>
+      <input type="password" id="brevoKey" autocomplete="off" placeholder="xkeysib-…" required/>
+      <p class="hint">It stays in this browser and is sent only to Brevo. Anyone with this key can use your Brevo account, so don't share it or paste it on a shared computer.</p>
+      <button class="btn">Connect</button>
+    </form>
   </div>
+
+  <div id="mailDomain" hidden>
+    <h2>Step 2 of 3: approve your address</h2>
+    <p>Your domain tells inboxes to reject email it hasn't approved. Add these records in <a href="https://dcc.godaddy.com/control/dnsmanagement?domainName=akiduggar.com" target="_blank" rel="noopener">GoDaddy's DNS page</a> with <b>Add New Record</b>. Only add. Don't edit or delete the records already there, because your Titan email needs them.</p>
+    <div id="records"></div>
+    <div class="row"><button class="btn" id="checkDomain">Check the records</button></div>
+    <p class="hint">GoDaddy usually needs a few minutes, sometimes longer. You can close this page and come back.</p>
+  </div>
+
+  <div id="mailJoin" hidden>
+    <h2>Step 3 of 3: let sign-ups join by themselves</h2>
+    <p>You can already send. This last step puts new sign-ups on your list as soon as they confirm their address.</p>
+    <ol>
+      <li>Open <a href="https://app.brevo.com/forms" target="_blank" rel="noopener">Forms in Brevo</a> (Marketing, then Forms) and create a <b>sign-up form</b>. Nobody will see its design, so leave it plain, and leave out the captcha.</li>
+      <li>Choose the <b>Monthly reflection</b> list, then <b>Double confirmation</b>.</li>
+      <li>At the <b>Share</b> step, copy the link and paste it here.</li>
+    </ol>
+    <form id="joinForm">
+      <label for="joinLink">Form link</label>
+      <input type="text" id="joinLink" placeholder="https://….sibforms.com/serve/…" required/>
+      <p class="hint">This also updates the consent note and thank-you message on your site to mention Brevo and the confirmation email, unless you've changed them yourself.</p>
+      <button class="btn">Finish setup</button>
+    </form>
+  </div>
+
+  <div id="mailSend" hidden>
+    <h2>Send a newsletter</h2>
+    <label for="mailPost">Post</label>
+    <select id="mailPost"></select>
+    <div id="mailBox" hidden>
+      <label for="mailSubject">Subject</label>
+      <input type="text" id="mailSubject" maxlength="150"/>
+      <iframe id="mailView" class="mail" title="The email" sandbox=""></iframe>
+      <p id="mailState" class="hint"></p>
+      <div class="row"><button class="btn plain" id="testMail">Send me a test</button><button class="btn" id="sendMail">Send to everyone</button></div>
+    </div>
+    <h2>Subscribers</h2>
+    <p id="subCount"></p>
+    <form id="addForm">
+      <label for="addEmails">Add people</label>
+      <textarea id="addEmails" rows="3" placeholder="Paste email addresses" required></textarea>
+      <label class="check"><input type="checkbox" id="addConsent" required/> They all asked for the newsletter</label>
+      <button class="btn plain">Add to the list</button>
+    </form>
+  </div>
+
   <h2>Sign-up form</h2>
   <form class="settings" data-fields="signup"></form>
 </section>
@@ -97,7 +151,7 @@
   <h2>Blog wording</h2>
   <form class="settings" data-fields="blog"></form>
   <h2>This device</h2>
-  <p>Signing out removes your key from this browser. Drafts stay on this device.</p>
+  <p>Signing out removes your GitHub and Brevo keys from this browser. Drafts stay on this device.</p>
   <button class="btn plain" id="signOut">Sign out</button>
 </section>
 </main>
@@ -111,6 +165,7 @@
 </form></dialog>
 
 <script src="clean.js?v=2"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
+<script src="newsletter.js?v=2"></script>
 </body>
 </html>

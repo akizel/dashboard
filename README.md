@@ -6,4 +6,6 @@ A page for writing, publishing, hiding and deleting blog posts, and for changing
 
 **Drafts** stay in the browser they were written in until they are published. A hidden post is no longer on the site, but its text is still in the public `my-website` repository.
 
-**Files.** `index.html` is the page, `app.js` does the work, `clean.js` tidies pasted text, `style.css` is the look.
+**Newsletter.** Posts are emailed through Brevo as aki@akiduggar.com. The Brevo key is also typed in by the owner and kept in their browser. New sign-ups join the Brevo list "Monthly reflection" through the form link in `my-website/_data/settings.json`.
+
+**Files.** `index.html` is the page, `app.js` runs posts and settings, `newsletter.js` runs the newsletter, `clean.js` tidies pasted text, `style.css` is the look.

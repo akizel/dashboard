@@ -11,6 +11,7 @@ const FIELDS = {
         ["signup_heading", "Heading"], ["signup_text", "Text", "long"], ["signup_button", "Button"],
         ["signup_note", "Consent note", "long"], ["signup_thanks", "Message after signing up"],
         ["signup_subject", "Subject of the sign-up emails you receive"],
+        ["brevo_form", "Brevo sign-up form link", "brevo", "Puts new sign-ups on your newsletter list. Leave it empty to stop that."],
         ["web3forms_key", "Web3Forms access key", "key", "Decides which mailbox gets the sign-ups. Your contact form uses it too."]
     ],
     blog: [
@@ -20,6 +21,10 @@ const FIELDS = {
 };
 
 const NEEDS_WRITE = "Your key isn't allowed to change my-website yet. On GitHub, open the key, choose Edit, check that my-website is selected, and set Contents to Read and write. The same key will then work here.";
+
+// The wording from before the list moved to Brevo, replaced once it does unless Akhil has changed it
+const OLD_THANKS = "Thank you. You're on the list.";
+const OLD_NOTE = "Your address comes to me through a service called Web3Forms. I'll only use it to send you the note. Reply to any of them if you want to stop.";
 
 let token = localStorage.getItem("dash-token") || sessionStorage.getItem("dash-token") || "";
 let posts = [];          // what is on GitHub
@@ -129,7 +134,7 @@ function parsePost(path, sha, text) {
         if (value[0] === '"') { try { value = JSON.parse(value); } catch (err) { /* keep the text as it is */ } }
         if (key === "published") post.published = value !== "false";
         else if (key === "date") post.date = value.slice(0, 10);
-        else if (["title", "kind", "summary", "cover", "cover_alt"].includes(key)) post[key] = value;
+        else if (["title", "kind", "summary", "cover", "cover_alt", "updated"].includes(key)) post[key] = value;
     }
     post.body = match[2].trim().replace(/&#123;/g, "{");
     return post;
@@ -233,6 +238,7 @@ $("connectForm").addEventListener("submit", function (e) {
     });
 });
 $("signOut").addEventListener("click", function () {
+    forgetBrevo();
     localStorage.removeItem("dash-token");
     sessionStorage.removeItem("dash-token");
     token = ""; loaded = false; posts = []; settings = null;
@@ -394,8 +400,7 @@ async function shrink(file) {
     pen.fillStyle = "#fff";
     pen.fillRect(0, 0, canvas.width, canvas.height);
     pen.drawImage(picture, 0, 0, canvas.width, canvas.height);
-    const webp = canvas.toDataURL("image/webp", .82);
-    return webp.startsWith("data:image/webp") ? webp : canvas.toDataURL("image/jpeg", .82);   // Safari can't write WebP
+    return canvas.toDataURL("image/jpeg", .84);   // some email programs can't show anything newer
 }
 async function addPhoto(file) {
     if (!place || !$("body").contains(place.startContainer)) rememberPlace();
@@ -521,6 +526,7 @@ function showSettings() {
         form.replaceChildren();
         if (!settings) { form.append("Your website isn't ready for the dashboard yet."); return; }
         FIELDS[form.dataset.fields].forEach(function (f) {
+            if (f[0] === "brevo_form" && !("brevo_form" in settings.data)) return;   // the website can't use it yet
             const label = document.createElement("label");
             const input = document.createElement(f[2] === "long" ? "textarea" : "input");
             input.name = f[0];
@@ -531,7 +537,7 @@ function showSettings() {
                 label.append(input, " " + f[1]);
             } else {
                 input.value = settings.data[f[0]] || "";
-                input.required = true;
+                input.required = f[2] !== "brevo";
                 if (f[2] === "key") input.pattern = "\\s*[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\\s*";
                 if (f[2] === "key") input.title = "The key from your Web3Forms email, such as 1234abcd-12ab-34cd-56ef-1234567890ab";
                 label.append(f[1], input);
@@ -546,52 +552,31 @@ function showSettings() {
         form.querySelectorAll("textarea").forEach(grow);
     });
 }
+async function saveSettings(changes) {
+    const data = Object.assign({}, settings.data);
+    for (const key in changes) data[key] = typeof changes[key] === "string" ? changes[key].trim() : changes[key];
+    // The embed code is fine too: take the link out of it
+    const link = /https:\/\/[a-z0-9.-]*sibforms\.com\/serve\/[\w-]+/i.exec(data.brevo_form || "");
+    if (data.brevo_form && !link) throw new Error("That isn't a Brevo form link. It looks like https://….sibforms.com/serve/…");
+    if (link) data.brevo_form = link[0];
+    if (link && !settings.data.brevo_form) {
+        if (data.signup_thanks === OLD_THANKS) data.signup_thanks = "Thank you. Please open the email you'll get now and confirm your address.";
+        if (data.signup_note === OLD_NOTE) data.signup_note = "Your address comes to me through Web3Forms and is kept in Brevo, the service that sends the note. I'll only use it for that. Every note has an unsubscribe link.";
+    }
+    await save("Update website settings", [{ path: "_data/settings.json", text: JSON.stringify(data, null, 2) + "\n" }], ["_data/settings.json", settings.sha]);
+    await load();
+}
 document.querySelectorAll("form.settings").forEach(function (form) {
     form.addEventListener("submit", function (e) {
         e.preventDefault();
         working(form.querySelector(".btn"), "Saving…", async function () {
-            const data = Object.assign({}, settings.data);
-            for (const f of FIELDS[form.dataset.fields]) data[f[0]] = f[2] === "check" ? form.elements[f[0]].checked : form.elements[f[0]].value.trim();
-            await save("Update website settings", [{ path: "_data/settings.json", text: JSON.stringify(data, null, 2) + "\n" }], ["_data/settings.json", settings.sha]);
-            await load();
+            const changes = {};
+            for (const f of FIELDS[form.dataset.fields]) if (form.elements[f[0]]) changes[f[0]] = f[2] === "check" ? form.elements[f[0]].checked : form.elements[f[0]].value;
+            await saveSettings(changes);
             toast("Saved. Your site will update in a minute or two.");
+            showSettings();
         });
     });
 });
 
-/* ---------- Newsletter email ---------- */
-function showNewsletter() {
-    const live = posts.filter(function (p) { return p.published; }).sort(function (a, b) { return b.date.localeCompare(a.date); });
-    $("mailPost").replaceChildren(new Option(live.length ? "Choose a post" : "Publish a post first", ""), ...live.map(function (p) { return new Option(p.title, p.id); }));
-    $("mailPost").disabled = !live.length;
-    $("mailBox").hidden = true;
-}
-$("mailPost").addEventListener("change", function () {
-    const post = posts.find(function (p) { return p.id === $("mailPost").value; });
-    $("mailBox").hidden = !post;
-    if (!post) return;
-    const url = SITE + "/blog/" + post.slug + "/";
-    const link = document.createElement("p");
-    const a = document.createElement("a");
-    a.href = url; a.textContent = "Read it on my website";
-    link.append(a);
-    const stop = document.createElement("p");
-    stop.textContent = "You're getting this because you signed up on akiduggar.com. Reply to this email if you want to stop.";
-    $("mailSubject").textContent = post.title;
-    $("mailBody").innerHTML = editorHtml(post.body);
-    $("mailBody").append(link, stop);
-    $("openGmail").href = "https://mail.google.com/mail/?view=cm&fs=1&su=" + encodeURIComponent(post.title);
-});
-$("copyMail").addEventListener("click", async function () {
-    const copy = $("mailBody").cloneNode(true);
-    copy.querySelectorAll('a[href^="/"]').forEach(function (a) { a.setAttribute("href", SITE + a.getAttribute("href")); });
-    try {
-        await navigator.clipboard.write([new ClipboardItem({
-            "text/html": new Blob([copy.innerHTML.replaceAll(RAW, SITE).replaceAll("<img ", '<img style="max-width:100%" ')], { type: "text/html" }),
-            "text/plain": new Blob([$("mailBody").innerText], { type: "text/plain" })
-        })]);
-        toast("Copied. Paste it into your email.");
-    } catch (err) { console.error(err); toast("This browser didn't allow copying. Select the text above and copy it yourself.", true); }
-});
-
-route();
+addEventListener("DOMContentLoaded", route);   // once newsletter.js is here too
