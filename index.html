@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="robots" content="noindex, nofollow"/>
+<meta name="referrer" content="no-referrer"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://raw.githubusercontent.com; connect-src https://api.github.com https://akiduggar.com; form-action 'none'; base-uri 'none'"/>
+<title>Dashboard | Akhil Jain</title>
+<link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+<header class="top" id="top" hidden>
+  <a class="name" href="#posts">Akhil Jain</a>
+  <nav aria-label="Dashboard">
+    <a href="#posts">Posts</a>
+    <a href="#newsletter">Newsletter</a>
+    <a href="#settings">Settings</a>
+    <a href="https://akiduggar.com" target="_blank" rel="noopener">View site</a>
+  </nav>
+</header>
+
+<main>
+<noscript>This dashboard needs JavaScript.</noscript>
+
+<section id="v-connect" class="narrow" hidden>
+  <h1>Sign in to your dashboard</h1>
+  <p>You sign in with a key from your own GitHub account. The key can only change your website, and it stays in this browser.</p>
+  <ol>
+    <li><a href="https://github.com/settings/personal-access-tokens/new?name=Website+dashboard&amp;description=Lets+my+dashboard+edit+my+website&amp;target_name=akizel&amp;expires_in=366&amp;contents=write" target="_blank" rel="noopener">Create a key on GitHub</a>. The form opens already filled in.</li>
+    <li>Under <b>Repository access</b>, choose <b>Only select repositories</b>, then <b>my-website</b>.</li>
+    <li>Choose <b>Generate token</b>, copy it, and paste it here.</li>
+  </ol>
+  <form id="connectForm">
+    <input type="text" name="username" autocomplete="username" value="akizel" hidden/>
+    <label for="token">Your key</label>
+    <input type="password" id="token" autocomplete="current-password" placeholder="github_pat_…" required/>
+    <label class="check"><input type="checkbox" id="remember" checked/> Stay signed in on this device</label>
+    <button class="btn">Sign in</button>
+  </form>
+</section>
+
+<section id="v-posts" hidden>
+  <div class="head"><h1>Posts</h1><button class="btn" id="newPost">Write a post</button></div>
+  <ul id="list" class="list"></ul>
+</section>
+
+<section id="v-edit" class="edit" hidden>
+  <div class="editbar">
+    <a href="#posts">All posts</a>
+    <span id="editState" class="state"></span>
+    <span class="grow"></span>
+    <button class="link" id="deleteBtn">Delete</button>
+    <button class="link" id="discardBtn">Undo my changes</button>
+    <button class="link" id="hideBtn">Hide from site</button>
+    <button class="btn" id="publishBtn">Publish</button>
+  </div>
+  <div class="paper">
+    <div class="details">
+      <div><label for="kind">Type</label><select id="kind"><option>Essay</option><option>Monthly reflection</option><option>Event</option></select></div>
+      <div><label for="date">Date</label><input type="date" id="date"/></div>
+    </div>
+    <textarea id="title" rows="1" placeholder="Title" aria-label="Title"></textarea>
+    <textarea id="summary" rows="1" placeholder="One line about it, shown in the list and when the link is shared" aria-label="Summary"></textarea>
+    <div id="coverBox"></div>
+    <div class="tools" id="tools" role="toolbar" aria-label="Formatting">
+      <button data-block="h2">Heading</button><button data-block="h3">Subheading</button><button data-block="p">Text</button><button data-block="blockquote">Quote</button>
+      <button data-cmd="bold"><b>Bold</b></button><button data-cmd="italic"><i>Italic</i></button>
+      <button data-cmd="insertUnorderedList">Bullets</button><button data-cmd="insertOrderedList">Numbers</button>
+      <button data-act="link">Link</button><button data-act="photo">Photo</button><button data-cmd="undo">Undo</button>
+    </div>
+    <div id="body" class="prose" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Text" data-empty="Start writing, or paste from Word or Google Docs"></div>
+  </div>
+  <input type="file" id="file" accept="image/*" hidden/>
+</section>
+
+<section id="v-newsletter" class="narrow" hidden>
+  <h1>Newsletter</h1>
+  <h2>Send a reflection</h2>
+  <p>Pick a published post and this turns it into an email. You send it from your own mailbox, because Web3Forms collects sign-ups but can't send to them.</p>
+  <label for="mailPost">Post</label>
+  <select id="mailPost"></select>
+  <div id="mailBox" hidden>
+    <div class="mail"><p class="mail-subject" id="mailSubject"></p><div class="prose" id="mailBody"></div></div>
+    <div class="row"><button class="btn" id="copyMail">Copy the email</button><a class="btn plain" id="openGmail" target="_blank" rel="noopener">Open Gmail</a></div>
+    <p class="hint">Copy the email, open Gmail, and paste. Put your own address in To and your readers in <b>Bcc</b>, so they can't see each other.</p>
+  </div>
+  <h2>Sign-up form</h2>
+  <form class="settings" data-fields="signup"></form>
+</section>
+
+<section id="v-settings" class="narrow" hidden>
+  <h1>Settings</h1>
+  <h2>Blog wording</h2>
+  <form class="settings" data-fields="blog"></form>
+  <h2>This device</h2>
+  <p>Signing out removes your key from this browser. Drafts stay on this device.</p>
+  <button class="btn plain" id="signOut">Sign out</button>
+</section>
+</main>
+
+<p id="toast" role="status"></p>
+
+<dialog id="ask"><form method="dialog">
+  <p id="askText"></p>
+  <input type="url" id="askInput" placeholder="https://" aria-label="Link address"/>
+  <div class="row"><button class="btn" value="yes" id="askYes"></button><button class="btn plain" value="no" formnovalidate>Cancel</button></div>
+</form></dialog>
+
+<script src="clean.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
