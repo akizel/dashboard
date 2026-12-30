@@ -23,7 +23,6 @@ const FIELDS = {
 const NEEDS_WRITE = "Your key isn't allowed to change my-website yet. On GitHub, open the key, choose Edit, check that my-website is selected, and set Contents to Read and write. The same key will then work here.";
 
 // The wording from before the list moved to Brevo, replaced once it does unless Akhil has changed it
-const OLD_THANKS = "Thank you. You're on the list.";
 const OLD_NOTE = "Your address comes to me through a service called Web3Forms. I'll only use it to send you the note. Reply to any of them if you want to stop.";
 
 let token = localStorage.getItem("dash-token") || sessionStorage.getItem("dash-token") || "";
@@ -560,7 +559,6 @@ async function saveSettings(changes) {
     if (data.brevo_form && !link) throw new Error("That isn't a Brevo form link. It looks like https://….sibforms.com/serve/…");
     if (link) data.brevo_form = link[0];
     if (link && !settings.data.brevo_form) {
-        if (data.signup_thanks === OLD_THANKS) data.signup_thanks = "Thank you. Please open the email you'll get now and confirm your address.";
         if (data.signup_note === OLD_NOTE) data.signup_note = "Your address comes to me through Web3Forms and is kept in Brevo, the service that sends the note. I'll only use it for that. Every note has an unsubscribe link.";
     }
     await save("Update website settings", [{ path: "_data/settings.json", text: JSON.stringify(data, null, 2) + "\n" }], ["_data/settings.json", settings.sha]);

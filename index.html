@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <meta name="robots" content="noindex, nofollow"/>
 <meta name="referrer" content="no-referrer"/>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://raw.githubusercontent.com https://akiduggar.com; connect-src https://api.github.com https://akiduggar.com https://api.brevo.com; form-action 'none'; base-uri 'none'"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://raw.githubusercontent.com https://akiduggar.com; connect-src https://api.github.com https://akiduggar.com https://api.brevo.com https://*.sibforms.com; form-action 'none'; base-uri 'none'"/>
 <title>Dashboard | Akhil Jain</title>
 <link rel="stylesheet" href="style.css?v=3"/>
 </head>
@@ -107,16 +107,16 @@
 
   <div id="mailJoin" hidden>
     <h2>Step 3 of 3: let sign-ups join by themselves</h2>
-    <p>You can already send. This last step puts new sign-ups on your list as soon as they confirm their address.</p>
+    <p>You can already send. This last step puts new sign-ups on your list straight away.</p>
     <ol>
       <li>Open <a href="https://app.brevo.com/forms" target="_blank" rel="noopener">Forms in Brevo</a> (Marketing, then Forms) and create a <b>sign-up form</b>. Nobody will see its design, so leave it plain, and leave out the captcha.</li>
-      <li>Choose the <b>Monthly reflection</b> list, then <b>Double confirmation</b>.</li>
+      <li>Choose the <b>Monthly reflection</b> list, then <b>No confirmation</b>, so people join as soon as they sign up.</li>
       <li>At the <b>Share</b> step, copy the link and paste it here.</li>
     </ol>
     <form id="joinForm">
       <label for="joinLink">Form link</label>
       <input type="text" id="joinLink" placeholder="https://….sibforms.com/serve/…" required/>
-      <p class="hint">This also updates the consent note and thank-you message on your site to mention Brevo and the confirmation email, unless you've changed them yourself.</p>
+      <p class="hint">This also updates the consent note on your site to mention Brevo, unless you've changed it yourself.</p>
       <button class="btn">Finish setup</button>
     </form>
   </div>
@@ -134,6 +134,10 @@
     </div>
     <h2>Subscribers</h2>
     <p id="subCount"></p>
+    <div id="joinCheck" hidden>
+      <button class="btn plain" id="checkJoin">Check that sign-ups arrive</button>
+      <p id="joinResult" class="hint" role="status">This signs up a made-up address, looks for it on your list, then removes it.</p>
+    </div>
     <form id="addForm">
       <label for="addEmails">Add people</label>
       <textarea id="addEmails" rows="3" placeholder="Paste email addresses" required></textarea>
@@ -165,7 +169,7 @@
 </form></dialog>
 
 <script src="clean.js?v=2"></script>
-<script src="app.js?v=4"></script>
-<script src="newsletter.js?v=2"></script>
+<script src="app.js?v=5"></script>
+<script src="newsletter.js?v=3"></script>
 </body>
 </html>

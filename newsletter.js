@@ -170,7 +170,8 @@ function showSending() {
 }
 function showCount() {
     const n = mail.list.count;
-    $("subCount").textContent = (n === 1 ? "1 person is" : n + " people are") + " on your list. " + (settings && settings.data.brevo_form ? "New sign-ups join by themselves once they confirm." : "New sign-ups don't join by themselves until the Brevo sign-up form is connected above. Add them here from the emails you get.");
+    $("joinCheck").hidden = !(settings && settings.data.brevo_form);
+    $("subCount").textContent = (n === 1 ? "1 person is" : n + " people are") + " on your list. " + (settings && settings.data.brevo_form ? "New sign-ups join by themselves, straight away." : "New sign-ups don't join by themselves until the Brevo sign-up form is connected above. Add them here from the emails you get.");
 }
 const chosen = function () { return posts.find(function (p) { return p.id === $("mailPost").value; }); };
 $("mailPost").addEventListener("change", function () {
@@ -277,7 +278,33 @@ $("joinForm").addEventListener("submit", function (e) {
         $("mailJoin").hidden = true;
         showSettings();
         showCount();
-        toast("All set. New sign-ups will join your list once they confirm.");
+        toast("Saved. Now press “Check that sign-ups arrive”.");
+    });
+});
+
+// The form's answer can't be read from a browser, so sign up a made-up address the way the website does and look for it in Brevo
+$("checkJoin").addEventListener("click", function () {
+    const say = function (text) { $("joinResult").textContent = text; };
+    working(this, "Checking…", async function () {
+        const email = "signup-check-" + Date.now().toString(36) + "@" + DOMAIN;
+        const body = new URLSearchParams({ EMAIL: email, OPT_IN: "1", email_address_check: "", locale: "en", html_type: "simple" });
+        say("Signing up a made-up address. This can take half a minute.");
+        try { await fetch(settings.data.brevo_form, { method: "POST", mode: "no-cors", body: body }); }
+        catch (err) { say("This browser couldn't reach the Brevo form. An ad blocker may be stopping it. Turn it off for this page and check again."); return; }
+        let found = null;
+        for (let i = 0; i < 10; i++) {
+            await new Promise(function (done) { setTimeout(done, 3000); });
+            try { found = await brevo("/contacts/" + encodeURIComponent(email)); }
+            catch (err) { if (err.status !== 404) { say("The check couldn't finish. " + err.message); return; } }
+            if (found && (found.listIds || []).includes(mail.list.id)) break;
+        }
+        const joined = found && (found.listIds || []).includes(mail.list.id);
+        let left = "";
+        if (found) try { await brevo("/contacts/" + encodeURIComponent(email), "DELETE"); } catch (err) { left = " The made-up address " + email + " is still in Brevo, so please delete it there."; }
+        $("mailJoin").hidden = !!joined;
+        say((joined ? "Working. Sign-ups from your website join your list straight away." :
+            found ? "Brevo got the sign-up but didn't put it on your " + LIST + " list. In Brevo, open the form and choose that list and No confirmation." :
+            "The sign-up didn't reach your list. In Brevo, open the form, choose No confirmation, and remove any captcha and extra required fields. Save it, then check again. If you made a new form, paste its link above.") + left);
     });
 });
 
