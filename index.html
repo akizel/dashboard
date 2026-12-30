@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer"/>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://raw.githubusercontent.com; connect-src https://api.github.com https://akiduggar.com; form-action 'none'; base-uri 'none'"/>
 <title>Dashboard | Akhil Jain</title>
-<link rel="stylesheet" href="style.css"/>
+<link rel="stylesheet" href="style.css?v=2"/>
 </head>
 <body>
 
@@ -30,8 +30,10 @@
   <ol>
     <li><a href="https://github.com/settings/personal-access-tokens/new?name=Website+dashboard&amp;description=Lets+my+dashboard+edit+my+website&amp;target_name=akizel&amp;expires_in=366&amp;contents=write" target="_blank" rel="noopener">Create a key on GitHub</a>. The form opens already filled in.</li>
     <li>Under <b>Repository access</b>, choose <b>Only select repositories</b>, then <b>my-website</b>.</li>
+    <li>Under <b>Permissions</b>, check that <b>Contents</b> is there and says <b>Read and write</b>. If it isn't, add it.</li>
     <li>Choose <b>Generate token</b>, copy it, and paste it here.</li>
   </ol>
+  <p>Already have a key that can't publish? <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">Edit it on GitHub</a> instead of making a new one.</p>
   <form id="connectForm">
     <input type="text" name="username" autocomplete="username" value="akizel" hidden/>
     <label for="token">Your key</label>
@@ -108,7 +110,7 @@
   <div class="row"><button class="btn" value="yes" id="askYes"></button><button class="btn plain" value="no" formnovalidate>Cancel</button></div>
 </form></dialog>
 
-<script src="clean.js"></script>
-<script src="app.js"></script>
+<script src="clean.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

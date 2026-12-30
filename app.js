@@ -19,6 +19,8 @@ const FIELDS = {
     ]
 };
 
+const NEEDS_WRITE = "Your key isn't allowed to change my-website yet. On GitHub, open the key, choose Edit, check that my-website is selected, and set Contents to Read and write. The same key will then work here.";
+
 let token = localStorage.getItem("dash-token") || sessionStorage.getItem("dash-token") || "";
 let posts = [];          // what is on GitHub
 let settings = null;     // { data, sha }
@@ -58,10 +60,11 @@ async function api(path, method, body) {
         throw new Error("Couldn't reach GitHub. Check your connection and try again.");
     }
     if (response.ok) return response.json();
+    const said = await response.json().then(function (j) { return j.message || ""; }, function () { return ""; });
     const error = new Error(
         response.status === 401 ? "GitHub no longer accepts your key. Sign out and create a new one." :
-        response.status === 403 || response.status === 404 ? "Your key can't change my-website. Create a new one and choose that repository." :
-        "GitHub couldn't do that (error " + response.status + "). Please try again.");
+        /not accessible by personal access token/i.test(said) ? NEEDS_WRITE :
+        "GitHub couldn't do that. It said: " + (said || "no reason given") + " (error " + response.status + ")");
     error.status = response.status;
     throw error;
 }
@@ -70,8 +73,10 @@ function decode(base64) {
 }
 async function readTree() {
     const head = (await api("/git/ref/heads/" + BRANCH)).object.sha;
-    const tree = await api("/git/trees/" + head + "?recursive=1");
-    return { head: head, tree: tree.sha, files: new Map(tree.tree.map(function (f) { return [f.path, f.sha]; })) };
+    // Asked for by commit, the file list answers with the commit's id, so get the tree's own id from the commit
+    const root = (await api("/git/commits/" + head)).tree.sha;
+    const tree = await api("/git/trees/" + root + "?recursive=1");
+    return { head: head, tree: root, files: new Map(tree.tree.map(function (f) { return [f.path, f.sha]; })) };
 }
 async function load() {
     const state = await readTree();
@@ -153,7 +158,7 @@ function toast(text, bad, link) {
     box.className = "show" + (bad ? " bad" : "");
     if (link) { const a = document.createElement("a"); a.href = link; a.target = "_blank"; a.rel = "noopener"; a.textContent = "See it"; box.append(" ", a); }
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { box.className = ""; }, bad || link ? 12000 : 5000);
+    toastTimer = setTimeout(function () { box.className = ""; }, bad || link ? 20000 : 5000);
 }
 function ask(text, yes, wantsLink) {
     $("askText").textContent = text;
@@ -215,7 +220,9 @@ $("connectForm").addEventListener("submit", function (e) {
         token = value;
         try {
             const repo = await api("");
-            if (!repo.permissions || !repo.permissions.push) throw new Error("Your key can read my-website but not change it. Create a new one with Contents set to Read and write.");
+            if (!repo.permissions || !repo.permissions.push) throw new Error(NEEDS_WRITE);
+            // my-website is public, so any key can read it. Storing an empty, unused file is the only way to know this one can write.
+            await api("/git/blobs", "POST", { content: "", encoding: "utf-8" });
             await load();
         } catch (err) { token = ""; throw err; }
         loaded = true;
@@ -431,6 +438,8 @@ async function send(published) {
     const post = collect();
     if (!post.title) { $("title").focus(); throw new Error("Give the post a title first."); }
     if (!post.body) { $("body").focus(); throw new Error("Write something in the post first."); }
+    if (!settings) await load();
+    if (!settings) throw new Error("Your website can't show posts yet. Ask Claude to publish the website side first. Your draft is safe on this device.");
     post.published = published;
     const isNew = !post.path;
     if (isNew) {
