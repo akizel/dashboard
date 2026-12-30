@@ -287,12 +287,23 @@ $("checkJoin").addEventListener("click", function () {
     const say = function (text) { $("joinResult").textContent = text; };
     working(this, "Checking…", async function () {
         const email = "signup-check-" + Date.now().toString(36) + "@" + DOMAIN;
-        const body = new URLSearchParams({ EMAIL: email, OPT_IN: "1", email_address_check: "", locale: "en", html_type: "simple" });
-        say("Signing up a made-up address. This can take half a minute.");
-        try { await fetch(settings.data.brevo_form, { method: "POST", mode: "no-cors", body: body }); }
+        const body = new URLSearchParams({ EMAIL: email, email_address_check: "", locale: "en" });
+        say("Signing up a made-up address. This can take up to a minute.");
+        let response;
+        try { response = await fetch(settings.data.brevo_form + "?isAjax=1", { method: "POST", body: body }); }
         catch (err) { say("This browser couldn't reach the Brevo form. An ad blocker may be stopping it. Turn it off for this page and check again."); return; }
+        const answer = await response.text();
+        let data = {};
+        try { data = JSON.parse(answer); } catch (err) { /* errors come as a web page */ }
+        if (!response.ok || !data.success) {
+            $("mailJoin").hidden = false;
+            const page = new DOMParser().parseFromString(answer, "text/html").querySelector("h1");
+            const said = data.message || (page && page.textContent.trim()) || "error " + response.status;
+            say("Brevo refused the sign-up. It said: “" + said + "”. " + (/token/i.test(said) || response.status === 404 ? "The form link is wrong or incomplete. Copy it again from the form's Share step and paste it above." : "Check the form in Brevo, then try again."));
+            return;
+        }
         let found = null;
-        for (let i = 0; i < 10; i++) {
+        for (let i = 0; i < 15; i++) {
             await new Promise(function (done) { setTimeout(done, 3000); });
             try { found = await brevo("/contacts/" + encodeURIComponent(email)); }
             catch (err) { if (err.status !== 404) { say("The check couldn't finish. " + err.message); return; } }
@@ -301,10 +312,12 @@ $("checkJoin").addEventListener("click", function () {
         const joined = found && (found.listIds || []).includes(mail.list.id);
         let left = "";
         if (found) try { await brevo("/contacts/" + encodeURIComponent(email), "DELETE"); } catch (err) { left = " The made-up address " + email + " is still in Brevo, so please delete it there."; }
+        const other = !joined && found && (found.listIds || []).length ? (await brevo("/contacts/lists/" + found.listIds[0])).name : "";
         $("mailJoin").hidden = !!joined;
         say((joined ? "Working. Sign-ups from your website join your list straight away." :
-            found ? "Brevo got the sign-up but didn't put it on your " + LIST + " list. In Brevo, open the form and choose that list and No confirmation." :
-            "The sign-up didn't reach your list. In Brevo, open the form, choose No confirmation, and remove any captcha and extra required fields. Save it, then check again. If you made a new form, paste its link above.") + left);
+            other ? "Brevo put the sign-up on the list “" + other + "” instead of “" + LIST + "”. Open the form in Brevo and choose " + LIST + "." :
+            found ? "Brevo saved the address but didn't put it on any list. Open the form in Brevo, choose the " + LIST + " list and No confirmation, and save it." :
+            "Brevo accepted the sign-up but hadn't saved the address after 45 seconds. Either the form still asks people to confirm, or Brevo is slow today. Check that No confirmation is saved, then try again.") + left);
     });
 });
 

@@ -554,8 +554,8 @@ function showSettings() {
 async function saveSettings(changes) {
     const data = Object.assign({}, settings.data);
     for (const key in changes) data[key] = typeof changes[key] === "string" ? changes[key].trim() : changes[key];
-    // The embed code is fine too: take the link out of it
-    const link = /https:\/\/[a-z0-9.-]*sibforms\.com\/serve\/[\w-]+/i.exec(data.brevo_form || "");
+    // The embed code is fine too: take the link out of it, with the == it often ends in
+    const link = /https:\/\/[a-z0-9.-]*sibforms\.com\/serve\/[\w=%-]+/i.exec(data.brevo_form || "");
     if (data.brevo_form && !link) throw new Error("That isn't a Brevo form link. It looks like https://….sibforms.com/serve/…");
     if (link) data.brevo_form = link[0];
     if (link && !settings.data.brevo_form) {
