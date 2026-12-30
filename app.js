@@ -15,7 +15,7 @@ const FIELDS = {
     ],
     blog: [
         ["blog_heading", "Heading on the blog page"], ["blog_intro", "Introduction", "long"],
-        ["blog_empty", "Message while there are no posts"], ["home_heading", "Heading for recent posts on your home page"]
+        ["blog_empty", "Message while there are no posts"], ["home_button", "Button on your home page that opens the blog"]
     ]
 };
 
