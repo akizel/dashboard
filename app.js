@@ -126,7 +126,7 @@ async function save(message, files, expected) {
 /* ---------- Post files ---------- */
 function parsePost(path, sha, text) {
     const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
-    const post = { id: path, path: path, sha: sha, slug: path.slice(18, -5), title: "", kind: "Essay", date: path.slice(7, 17), published: true, summary: "", cover: "", cover_alt: "", body: "" };
+    const post = { id: path, path: path, sha: sha, slug: path.slice(18, -5), title: "", kind: "Essay", date: path.slice(7, 17), published: true, summary: "", cover: "", cover_alt: "", seo_title: "", description: "", category: "", tags: [], body: "" };
     if (!match) { post.body = text; return post; }
     for (const line of match[1].split(/\r?\n/)) {
         const cut = line.indexOf(":");
@@ -135,7 +135,8 @@ function parsePost(path, sha, text) {
         if (value[0] === '"') { try { value = JSON.parse(value); } catch (err) { /* keep the text as it is */ } }
         if (key === "published") post.published = value !== "false";
         else if (key === "date") post.date = value.slice(0, 10);
-        else if (["title", "kind", "summary", "cover", "cover_alt", "updated"].includes(key)) post[key] = value;
+        else if (key === "tags") { try { post.tags = JSON.parse(value).map(String); } catch (err) { /* leave them out */ } }
+        else if (["title", "kind", "summary", "cover", "cover_alt", "updated", "seo_title", "description", "category"].includes(key)) post[key] = value;
     }
     post.body = match[2].trim().replace(/&#123;/g, "{");
     return post;
@@ -143,7 +144,10 @@ function parsePost(path, sha, text) {
 function writePost(post, version) {
     const q = JSON.stringify;
     return ["---", "title: " + q(post.title), "kind: " + q(post.kind), "date: " + post.date, "published: " + post.published,
-        "summary: " + q(post.summary), "cover: " + q(post.cover), "cover_alt: " + q(post.cover_alt), "updated: " + q(version), "---",
+        "summary: " + q(post.summary), "cover: " + q(post.cover), "cover_alt: " + q(post.cover_alt), "updated: " + q(version),
+        // Only the details that were filled in, so the blog falls back to the title and summary
+        ...["seo_title", "description", "category"].filter(function (k) { return post[k]; }).map(function (k) { return k + ": " + q(post[k]); }),
+        ...(post.tags && post.tags.length ? ["tags: " + q(post.tags)] : []), "---",
         post.body.replace(/\{(?=[{%])/g, "&#123;"), ""].join("\n");
 }
 const slugify = function (title) {
@@ -212,7 +216,7 @@ async function route() {
     if (name === "posts") await showPosts();
     if (name === "newsletter") showNewsletter();
     if (name === "newsletter" || name === "settings") showSettings();
-    if (editing) { grow($("title")); grow($("summary")); }
+    if (editing) { grow($("title")); grow($("summary")); grow($("description")); }
     scrollTo(0, 0);
 }
 addEventListener("hashchange", route);
@@ -298,13 +302,21 @@ async function openPost(id) {
     const live = posts.find(function (p) { return p.id === id; });
     const kept = (await allDrafts()).find(function (d) { return d.id === id; });
     if (!live && !kept && !id.startsWith("new-")) return false;
-    const post = kept || live || { title: "", kind: "Essay", date: today(), published: false, summary: "", cover: "", cover_alt: "", body: "" };
+    const post = kept || live || { title: "", kind: "Essay", date: today(), published: false, summary: "", cover: "", cover_alt: "", seo_title: "", description: "", category: "", tags: [], body: "" };
     current = Object.assign({}, post, { id: id, live: live || null, dirty: false, changed: !!kept });
     $("title").value = post.title;
     $("summary").value = post.summary;
     $("kind").value = post.kind;
     $("date").value = post.date;
     $("body").innerHTML = editorHtml(post.body);
+    // Once a post is on GitHub its address stays, so links to it keep working
+    $("slug").value = post.slug || "";
+    $("slug").readOnly = !!post.path;
+    $("slugHint").textContent = post.path ? "The address can't change after the first publish, so links to the post keep working." : "Only the last part. Leave it empty to make it from the title.";
+    $("seoTitle").value = post.seo_title || "";
+    $("description").value = post.description || "";
+    $("category").value = post.category || "";
+    $("tags").value = (post.tags || []).join(", ");
     showCover();
     refreshBar();
     return true;
@@ -318,11 +330,15 @@ function refreshBar() {
     $("discardBtn").hidden = !(live && current.changed);
     $("deleteBtn").hidden = !live && !current.changed;
 }
+const oneLine = function (id) { return $(id).value.replace(/\s+/g, " ").trim(); };
+// Tags can be typed or pasted with commas, dots or new lines between them
+const readTags = function (text) { return [...new Set(text.split(/[,·•;\n]+/).map(function (t) { return t.replace(/\s+/g, " ").trim().replace(/^#/, ""); }).filter(Boolean))]; };
 function collect() {
     return {
-        id: current.id, path: current.path, sha: current.sha, slug: current.slug, published: current.published,
+        id: current.id, path: current.path, sha: current.sha, slug: current.path ? current.slug : $("slug").value.trim(), published: current.published,
         title: $("title").value.replace(/\s+/g, " ").trim(), summary: $("summary").value.replace(/\s+/g, " ").trim(),
         kind: $("kind").value, date: $("date").value || today(), cover: current.cover, cover_alt: current.cover_alt,
+        seo_title: oneLine("seoTitle"), description: oneLine("description"), category: oneLine("category"), tags: readTags($("tags").value),
         body: cleanHtml($("body").innerHTML, forFile)
     };
 }
@@ -345,11 +361,12 @@ document.addEventListener("visibilitychange", function () { if (document.hidden)
 addEventListener("beforeunload", function (e) { if (busy || (current && current.dirty)) { keepDraft(); e.preventDefault(); } });
 
 function grow(el) { el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; }
+$("description").addEventListener("input", function () { grow(this); });
 ["title", "summary"].forEach(function (id) {
     $(id).addEventListener("input", function () { grow(this); touched(); });
     $(id).addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); (id === "title" ? $("summary") : $("body")).focus(); } });
 });
-["kind", "date", "body"].forEach(function (id) { $(id).addEventListener("input", touched); });
+["kind", "date", "body", "slug", "seoTitle", "description", "category", "tags"].forEach(function (id) { $(id).addEventListener("input", touched); });
 $("body").addEventListener("focus", function () { document.execCommand("defaultParagraphSeparator", false, "p"); });
 $("body").addEventListener("paste", function (e) {
     const photo = [...e.clipboardData.files].find(function (f) { return f.type.startsWith("image/"); });
@@ -464,9 +481,11 @@ async function send(published) {
     post.published = published;
     const isNew = !post.path;
     if (isNew) {
-        post.slug = slugify(post.title);
-        // The address comes from the title alone, so two posts can't share one
+        // Two posts can't share an address, whatever their dates
         const taken = new Set(posts.map(function (p) { return p.slug; }));
+        const chosen = post.slug && slugify(post.slug.replace(/[/]+$/, "").replace(/^.*[/]/, ""));
+        if (chosen && taken.has(chosen)) { $("slug").focus(); throw new Error("Another post already uses that web address. Choose a different one."); }
+        post.slug = chosen || slugify(post.title);
         for (let n = 2, base = post.slug; taken.has(post.slug); n++) post.slug = base + "-" + n;
         post.path = "_posts/" + post.date + "-" + post.slug + ".html";
     }
@@ -520,7 +539,7 @@ $("discardBtn").addEventListener("click", async function () {
     clearTimeout(draftTimer);
     await dropDraft(id);
     await openPost(id);
-    grow($("title")); grow($("summary"));
+    grow($("title")); grow($("summary")); grow($("description"));
 });
 $("deleteBtn").addEventListener("click", async function () {
     const live = current.live;

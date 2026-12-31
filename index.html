@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer"/>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://raw.githubusercontent.com/akizel/my-website/ https://akiduggar.com; connect-src https://api.github.com/repos/akizel/my-website https://api.github.com/repos/akizel/my-website/ https://akiduggar.com https://api.brevo.com https://*.sibforms.com; form-action 'none'; base-uri 'none'"/>
 <title>Dashboard | Akhil Jain</title>
-<link rel="stylesheet" href="style.css?v=3"/>
+<link rel="stylesheet" href="style.css?v=4"/>
 </head>
 <body>
 
@@ -66,6 +66,24 @@
     <textarea id="title" rows="1" placeholder="Title" aria-label="Title"></textarea>
     <textarea id="summary" rows="1" placeholder="One line about it, shown in the list and when the link is shared" aria-label="Summary"></textarea>
     <div id="coverBox"></div>
+    <fieldset class="extras">
+      <legend>Publishing details</legend>
+      <p class="hint">All optional.</p>
+      <label for="slug">Web address</label>
+      <div class="address"><span>akiduggar.com/blog/</span><input id="slug" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="slugHint"/></div>
+      <p class="hint" id="slugHint"></p>
+      <label for="seoTitle">SEO title</label>
+      <input id="seoTitle" aria-describedby="seoHint"/>
+      <p class="hint" id="seoHint">Shown in the browser tab and in search results. Leave it empty to use the title.</p>
+      <label for="description">Meta description</label>
+      <textarea id="description" rows="2" aria-describedby="descHint"></textarea>
+      <p class="hint" id="descHint">For search results and shared links. Leave it empty to use the summary.</p>
+      <label for="category">Category</label>
+      <input id="category"/>
+      <label for="tags">Tags</label>
+      <input id="tags" aria-describedby="tagsHint"/>
+      <p class="hint" id="tagsHint">Put a comma or a dot (·) between tags.</p>
+    </fieldset>
     <div class="tools" id="tools" role="toolbar" aria-label="Formatting">
       <button data-block="h2">Heading</button><button data-block="h3">Subheading</button><button data-block="p">Text</button><button data-block="blockquote">Quote</button>
       <button data-cmd="bold"><b>Bold</b></button><button data-cmd="italic"><i>Italic</i></button>
@@ -169,7 +187,7 @@
 </form></dialog>
 
 <script src="clean.js?v=2"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 <script src="newsletter.js?v=4"></script>
 </body>
 </html>
