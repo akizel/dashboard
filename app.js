@@ -205,13 +205,15 @@ async function route() {
     const editing = view.startsWith("edit/") && await openPost(decodeURIComponent(view.slice(5)));
     if (view.startsWith("edit/") && !editing) { location.hash = "posts"; return; }
     if (!editing) current = null;
-    const name = editing ? "edit" : ["posts", "newsletter", "settings", "connect"].includes(view) ? view : "posts";
+    const name = editing ? "edit" : ["posts", "messages", "newsletter", "settings", "connect"].includes(view) ? view : "posts";
     document.querySelectorAll("main>section").forEach(function (s) { s.hidden = s.id !== "v-" + name; });
     $("top").hidden = name === "connect";
     document.querySelectorAll(".top nav a").forEach(function (a) {
         if (a.hash === "#" + (editing ? "posts" : name)) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
     if (name === "posts") await showPosts();
+    if (name === "messages") showMessages();
+    else if (name !== "connect") checkInbox();
     if (name === "newsletter") showNewsletter();
     if (name === "newsletter" || name === "settings") showSettings();
     if (editing) { grow($("title")); grow($("summary")); }
@@ -238,9 +240,11 @@ $("connectForm").addEventListener("submit", function (e) {
         const other = keep === localStorage ? sessionStorage : localStorage;
         keep.setItem("dash-token", token);
         if (brevoKey) keep.setItem("dash-brevo", brevoKey);
-        // Leave no older copy of either key behind
+        if (inboxKey) keep.setItem("dash-inbox", inboxKey);
+        // Leave no older copy of the keys behind
         other.removeItem("dash-token");
         other.removeItem("dash-brevo");
+        other.removeItem("dash-inbox");
         $("token").value = "";
         location.hash = "posts";
         await route();
@@ -248,6 +252,7 @@ $("connectForm").addEventListener("submit", function (e) {
 });
 $("signOut").addEventListener("click", function () {
     forgetBrevo();
+    forgetInbox();
     localStorage.removeItem("dash-token");
     sessionStorage.removeItem("dash-token");
     token = ""; loaded = false; posts = []; settings = null;
@@ -259,6 +264,7 @@ $("signOut").addEventListener("click", function () {
 addEventListener("storage", function (e) {
     if (e.storageArea !== localStorage || !token || sessionStorage.getItem("dash-token")) return;
     if ((e.key === "dash-token" && !e.newValue) || e.key === null) {
+        forgetInbox();
         token = ""; brevoKey = ""; mail = null; loaded = false; posts = []; settings = null;
         route();
     }
@@ -682,4 +688,4 @@ document.querySelectorAll("form.settings").forEach(function (form) {
     });
 });
 
-addEventListener("DOMContentLoaded", route);   // once newsletter.js is here too
+addEventListener("DOMContentLoaded", route);   // once newsletter.js and inbox.js are here too
