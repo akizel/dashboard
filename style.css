@@ -48,6 +48,7 @@ form>.btn{margin-top:1.25rem}
 
 .editbar{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1.25rem;padding:.6rem 0;margin-top:-1.5rem;background:#fff;border-bottom:1px solid var(--line)}
 .grow{flex:1}
+.news{max-width:41rem;margin:1.25rem auto 0;padding:.9rem 1.1rem;background:#f7eef0;border-left:3px solid var(--accent);border-radius:0 5px 5px 0}
 .paper{max-width:41rem;margin:1.5rem auto 0}
 .details{display:flex;gap:1rem}.details>div{flex:1}.details label{margin-top:0}
 .paper>textarea{border:0;padding:0;border-radius:0}

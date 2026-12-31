@@ -110,7 +110,9 @@ async function save(message, files, expected) {
     for (let attempt = 0; ; attempt++) {
         const now = await readTree();
         if ((now.files.get(expected[0]) || null) !== expected[1]) {
-            throw new Error(expected[1] ? "This was changed somewhere else since you opened it. Reload the page to get the newest version." : "A post with this title and date already exists. Change the title.");
+            const error = new Error(expected[1] ? "This was changed somewhere else since you opened it. Reload the page to get the newest version." : "A post with this title and date already exists. Change the title.");
+            error.stale = !!expected[1];
+            throw error;
         }
         const tree = await api("/git/trees", "POST", { base_tree: now.tree, tree: entries });
         const commit = await api("/git/commits", "POST", { message: message, tree: tree.sha, parents: [now.head] });
@@ -293,21 +295,95 @@ async function showPosts() {
 }
 $("newPost").addEventListener("click", function () { location.hash = "edit/new-" + Date.now().toString(36); });
 
+/* ---------- A post that changed somewhere else while a draft of it was kept here ---------- */
+const PARTS = { title: "title", summary: "summary", kind: "type", date: "date", cover: "cover photo", body: "text" };
+const partOf = function (post, part) {
+    if (part === "body") return cleanHtml(editorHtml(post.body), forFile);
+    if (part === "cover") return post.cover + "\n" + (post.cover ? post.cover_alt : "");
+    return post[part].replace(/\s+/g, " ").trim();
+};
+const copyPart = function (to, from, part) { to[part] = from[part]; if (part === "cover") to.cover_alt = from.cover_alt; };
+const listed = function (parts) { return parts.map(function (p) { return PARTS[p]; }).join(", ").replace(/, ([^,]*)$/, " and $1"); };
+// Compares the draft with the version it started from. What Akhil didn't touch comes from the newer version,
+// what they did touch stays theirs, and what changed on both sides is a clash they decide on.
+async function catchUp(kept, live) {
+    if (!live) return { post: Object.assign({}, kept, { path: "", sha: "", slug: "", published: false, clash: [] }), text: "This post was deleted somewhere else. Your copy is safe here. Press Publish to put it back on your site." };
+    let base = null;
+    try { base = parsePost(kept.path, kept.sha, decode((await api("/git/blobs/" + kept.sha)).content)); }
+    catch (err) { if (err.status !== 404) throw err; }   // 404: the old version is gone, so every difference is a clash
+    const post = Object.assign({}, kept, { path: live.path, sha: live.sha, slug: live.slug, published: live.published, clash: [] });
+    const fresh = [];
+    let mine = false;
+    for (const part in PARTS) {
+        const now = partOf(live, part), yours = partOf(kept, part), before = base && partOf(base, part);
+        if (yours === now) continue;
+        if (yours === before) { copyPart(post, live, part); fresh.push(part); continue; }
+        mine = true;
+        if (now !== before || (kept.clash || []).includes(part)) post.clash.push(part);
+    }
+    return { post: mine ? post : null, text: fresh.length ? "This post was changed somewhere else. The newer " + listed(fresh) + (fresh.length > 1 ? " are" : " is") + " in, and your own changes are kept." : "" };
+}
+function showNews(text) {
+    const clash = current.clash || [];
+    if (clash.length) text = (text ? text + " " : "") + "The " + listed(clash) + " changed in both places. You're seeing yours.";
+    $("newsText").textContent = text || "";
+    $("news").hidden = !text;
+    $("useNewer").hidden = !clash.length;
+    $("useNewer").textContent = "Use the newer " + listed(clash);
+}
+$("useNewer").addEventListener("click", async function () {
+    const parts = current.clash;
+    if (!await ask("Replace your " + listed(parts) + " with the newer version? Yours will be lost.", "Use the newer version")) return;
+    const post = collect();
+    parts.forEach(function (part) { copyPart(post, current.live, part); });
+    post.clash = [];
+    fill(post);
+    touched();
+});
+// Publishing found a newer version: bring it in, keep what was typed, and let Akhil look before trying again
+async function bringIn(done) {
+    const id = current.id;
+    clearTimeout(draftTimer);
+    await putDraft(collect());
+    current.dirty = false;
+    await load();
+    await openPost(id);
+    grow($("title")); grow($("summary"));
+    scrollTo(0, 0);
+    return new Error("This post was changed somewhere else, so nothing was " + done + " yet. The newest version is open now. Check it, then try again.");
+}
+
 /* ---------- Editor ---------- */
 async function openPost(id) {
     const live = posts.find(function (p) { return p.id === id; });
-    const kept = (await allDrafts()).find(function (d) { return d.id === id; });
+    let kept = (await allDrafts()).find(function (d) { return d.id === id; });
     if (!live && !kept && !id.startsWith("new-")) return false;
+    let caught = null;
+    if (kept && kept.path && kept.sha !== (live && live.sha)) {
+        try { caught = await catchUp(kept, live); }
+        catch (err) { console.error(err); toast("This post has a newer version, but it couldn't be loaded. " + err.message, true); }
+        if (caught && !caught.post) {   // nothing typed here differs from the newer version
+            await dropDraft(id);
+            kept = null;
+        } else if (caught) kept = caught.post;
+    }
     const post = kept || live || { title: "", kind: "Essay", date: today(), published: false, summary: "", cover: "", cover_alt: "", body: "" };
     current = Object.assign({}, post, { id: id, live: live || null, dirty: false, changed: !!kept });
+    fill(post);
+    showNews(!caught ? "" : caught.post ? caught.text : "This post was changed somewhere else. The newest version is open now.");
+    refreshBar();
+    return true;
+}
+function fill(post) {
+    ["cover", "cover_alt", "clash"].forEach(function (key) { current[key] = post[key]; });
     $("title").value = post.title;
     $("summary").value = post.summary;
     $("kind").value = post.kind;
     $("date").value = post.date;
     $("body").innerHTML = editorHtml(post.body);
     showCover();
-    refreshBar();
-    return true;
+    showNews("");
+    grow($("title")); grow($("summary"));
 }
 function refreshBar() {
     const live = current.live;
@@ -322,7 +398,7 @@ function collect() {
     return {
         id: current.id, path: current.path, sha: current.sha, slug: current.slug, published: current.published,
         title: $("title").value.replace(/\s+/g, " ").trim(), summary: $("summary").value.replace(/\s+/g, " ").trim(),
-        kind: $("kind").value, date: $("date").value || today(), cover: current.cover, cover_alt: current.cover_alt,
+        kind: $("kind").value, date: $("date").value || today(), cover: current.cover, cover_alt: current.cover_alt, clash: current.clash || [],
         body: cleanHtml($("body").innerHTML, forFile)
     };
 }
@@ -483,7 +559,8 @@ async function send(published) {
     post.body = cleanHtml(post.body, upload);
     files.push({ path: post.path, text: writePost(post, version) });
     const verb = published ? (isNew || !current.live.published ? "Publish" : "Update") : "Hide";
-    await save(verb + " post: " + post.title, files, [post.path, post.sha || null]);
+    try { await save(verb + " post: " + post.title, files, [post.path, post.sha || null]); }
+    catch (err) { throw err.stale ? await bringIn(published ? "published" : "hidden") : err; }
     // From here the change is on GitHub
     const oldId = current.id;
     current.dirty = false;
@@ -493,7 +570,12 @@ async function send(published) {
     await openPost(post.path);
     return { url: SITE + "/blog/" + post.slug + "/", version: version };
 }
-$("publishBtn").addEventListener("click", function () {
+const settled = async function () {
+    const clash = current.clash || [];
+    return !clash.length || ask("The " + listed(clash) + " also changed somewhere else. Use yours in place of the newer version?", "Use mine");
+};
+$("publishBtn").addEventListener("click", async function () {
+    if (busy || !await settled()) return;
     working(this, "Publishing…", async function () {
         const sent = await send(true);
         toast("Published. It will be on your site in a minute or two.");
@@ -510,7 +592,8 @@ async function waitUntilLive(sent) {
     }
     toast("Your post is saved, but the site hasn't updated yet. Check it in a few minutes.", false, sent.url);
 }
-$("hideBtn").addEventListener("click", function () {
+$("hideBtn").addEventListener("click", async function () {
+    if (busy || !await settled()) return;
     working(this, "Hiding…", async function () { await send(false); toast("Hidden. It will leave your site in a minute or two."); });
 });
 $("discardBtn").addEventListener("click", async function () {
@@ -519,6 +602,7 @@ $("discardBtn").addEventListener("click", async function () {
     current.dirty = false;
     clearTimeout(draftTimer);
     await dropDraft(id);
+    try { await load(); } catch (err) { toast(err.message, true); }
     await openPost(id);
     grow($("title")); grow($("summary"));
 });
@@ -526,7 +610,11 @@ $("deleteBtn").addEventListener("click", async function () {
     const live = current.live;
     if (!await ask(live ? "Delete this post from your site? To keep it, hide it instead." : "Delete this draft? It can't be recovered.", "Delete")) return;
     working(this, "Deleting…", async function () {
-        if (live) { await save("Delete post: " + live.title, [{ path: live.path, remove: true }], [live.path, live.sha]); await load(); }
+        if (live) {
+            try { await save("Delete post: " + live.title, [{ path: live.path, remove: true }], [live.path, live.sha]); }
+            catch (err) { throw err.stale ? await bringIn("deleted") : err; }
+            await load();
+        }
         current.dirty = false;
         clearTimeout(draftTimer);
         await dropDraft(current.id);

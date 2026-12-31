@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer"/>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://raw.githubusercontent.com/akizel/my-website/ https://akiduggar.com; connect-src https://api.github.com/repos/akizel/my-website https://api.github.com/repos/akizel/my-website/ https://akiduggar.com https://api.brevo.com https://*.sibforms.com; form-action 'none'; base-uri 'none'"/>
 <title>Dashboard | Akhil Jain</title>
-<link rel="stylesheet" href="style.css?v=3"/>
+<link rel="stylesheet" href="style.css?v=4"/>
 </head>
 <body>
 
@@ -58,6 +58,7 @@
     <button class="link" id="hideBtn">Hide from site</button>
     <button class="btn" id="publishBtn">Publish</button>
   </div>
+  <div id="news" class="news" role="status" hidden><p id="newsText"></p><button class="link" id="useNewer"></button></div>
   <div class="paper">
     <div class="details">
       <div><label for="kind">Type</label><select id="kind"><option>Essay</option><option>Monthly reflection</option><option>Event</option></select></div>
@@ -169,7 +170,7 @@
 </form></dialog>
 
 <script src="clean.js?v=2"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 <script src="newsletter.js?v=4"></script>
 </body>
 </html>
