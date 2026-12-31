@@ -57,6 +57,11 @@ form>.btn{margin-top:1.25rem}
 ::placeholder{color:#756b6e}
 #coverBox img{width:100%;max-height:24rem;object-fit:cover;border-radius:8px;margin-top:.5rem}
 #coverBox .row{margin-top:0}
+.extras{border:1px solid var(--line);border-radius:8px;padding:.25rem 1.25rem 1.25rem;margin:1.5rem 0}
+.extras legend{font-weight:600;padding:0 .4rem;margin-left:-.4rem}
+.address{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .5rem;margin-top:.3rem}.address span{color:var(--ink-mid)}
+.address input{flex:1 1 14rem;width:auto;margin-top:0}
+.extras input[readonly]{background:none;color:var(--ink-mid)}
 .tools{position:sticky;top:4.1rem;z-index:2;display:flex;flex-wrap:wrap;gap:0 .25rem;margin:1rem -.6rem 0;background:#fff;border-bottom:1px solid var(--line)}
 .tools button{font:400 1rem/1 var(--sans);color:var(--ink);background:none;border:0;border-radius:4px;padding:.75rem .6rem;cursor:pointer}
 .tools button:hover{background:#f3eeec}
