@@ -108,13 +108,16 @@ async function fetchMessages() {
     showInboxCount();
 }
 const inboxReady = function () { return !!(inboxKey && settings && settings.data.inbox && !inboxAgain); };
-// Quietly, for the number in the menu
+// Quietly, for the number in the menu. On the Messages page it looks again sooner, because someone is waiting there.
 async function checkInbox() {
-    if (!inboxReady() || Date.now() - inboxAsked < 60000) return;
+    const reading = !$("v-messages").hidden;
+    if (document.hidden || busy || !inboxReady() || Date.now() - inboxAsked < (reading ? 5000 : 60000)) return;
     try { await fetchMessages(); if (!$("v-messages").hidden) drawMessages(); }
     catch (err) { console.error(err); }
 }
 document.addEventListener("visibilitychange", function () { if (!document.hidden) checkInbox(); });
+addEventListener("focus", checkInbox);
+setInterval(function () { if (!$("v-messages").hidden) checkInbox(); }, 30000);
 
 async function showMessages() {
     const show = function (id) { ["inboxWait", "inboxSetup", "inboxUnlock", "inboxRead"].forEach(function (one) { $(one).hidden = one !== id; }); };
@@ -234,7 +237,7 @@ $("inboxForm").addEventListener("submit", function (e) {
         messages = null;
         $("inboxLink").value = "";
         await showMessages();
-        toast("Done. Messages sent from your site will show up here from a minute or two from now.");
+        toast("Done. Messages sent from your site will show up here in about 10 minutes, once browsers let go of the old page.");
     });
 });
 $("unlockForm").addEventListener("submit", function (e) {
