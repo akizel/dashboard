@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <meta name="robots" content="noindex, nofollow"/>
 <meta name="referrer" content="no-referrer"/>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://raw.githubusercontent.com/akizel/my-website/ https://akiduggar.com; connect-src https://api.github.com/repos/akizel/my-website https://api.github.com/repos/akizel/my-website/ https://akiduggar.com https://api.brevo.com https://*.sibforms.com; form-action 'none'; base-uri 'none'"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://raw.githubusercontent.com/akizel/my-website/ https://akiduggar.com; connect-src https://api.github.com/repos/akizel/my-website https://api.github.com/repos/akizel/my-website/ https://akiduggar.com https://api.brevo.com https://*.sibforms.com https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'"/>
 <title>Dashboard | Akhil Jain</title>
-<link rel="stylesheet" href="style.css?v=4"/>
+<link rel="stylesheet" href="style.css?v=5"/>
 </head>
 <body>
 
@@ -15,6 +15,7 @@
   <a class="name" href="#posts">Akhil Jain</a>
   <nav aria-label="Dashboard">
     <a href="#posts">Posts</a>
+    <a href="#messages">Messages<span id="inboxCount"></span></a>
     <a href="#newsletter">Newsletter</a>
     <a href="#settings">Settings</a>
     <a href="https://akiduggar.com" target="_blank" rel="noopener">View site</a>
@@ -76,6 +77,43 @@
     <div id="body" class="prose" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Text" data-empty="Start writing, or paste from Word or Google Docs"></div>
   </div>
   <input type="file" id="file" accept="image/*" hidden/>
+</section>
+
+<section id="v-messages" class="narrow" hidden>
+  <h1>Messages</h1>
+  <div id="inboxWait" hidden><p id="inboxState" class="none" role="status"></p></div>
+
+  <div id="inboxSetup" hidden>
+    <p>See what people send through your contact form, here as well as in your mail. A small free script in your own Google account keeps the messages. It can't see anything else in that account. You do this once.</p>
+    <ol>
+      <li><button class="link" id="copyScript">Copy the code</button></li>
+      <li><a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">Open a new script at Google</a>. Delete everything in it, paste the code, and save it.</li>
+      <li>Choose <b>Deploy</b>, then <b>New deployment</b>. Press the gear next to <b>Select type</b> and choose <b>Web app</b>.</li>
+      <li>Set <b>Execute as</b> to <b>Me</b> and <b>Who has access</b> to <b>Anyone</b>, so your website can hand messages in. Reading them still needs your key, which is inside the code.</li>
+      <li>Press <b>Deploy</b>. If Google asks for permission, allow it. Copy the <b>Web app</b> link, and paste it here.</li>
+    </ol>
+    <form id="inboxForm">
+      <label for="inboxLink">Web app link</label>
+      <input type="text" id="inboxLink" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" required/>
+      <button class="btn">Finish setup</button>
+    </form>
+  </div>
+
+  <div id="inboxUnlock" hidden>
+    <p>Your messages need a key on each device. On a device where they already open, go to Messages and press <b>Copy the inbox key</b>. It is also in the first line of your script at <a href="https://script.google.com/home" target="_blank" rel="noopener">Google</a>.</p>
+    <form id="unlockForm">
+      <label for="inboxKey">Your inbox key</label>
+      <input type="password" id="inboxKey" autocomplete="off" required/>
+      <button class="btn">Open my messages</button>
+    </form>
+    <button class="link" id="inboxRestart">I can't find it, set up again</button>
+  </div>
+
+  <div id="inboxRead" hidden>
+    <div class="switch"><button id="showNew"></button><button id="showRead"></button><span class="grow"></span><button class="link" id="readAll">Mark all as read</button></div>
+    <ul id="messages" class="messages"></ul>
+    <p class="hint">To read these on another device, open Messages there and paste your inbox key. <button class="link" id="copyInboxKey">Copy the inbox key</button></p>
+  </div>
 </section>
 
 <section id="v-newsletter" class="narrow" hidden>
@@ -156,7 +194,7 @@
   <h2>Blog wording</h2>
   <form class="settings" data-fields="blog"></form>
   <h2>This device</h2>
-  <p>Signing out removes your GitHub and Brevo keys from this browser. Drafts stay on this device.</p>
+  <p>Signing out removes your GitHub, Brevo and inbox keys from this browser. Drafts stay on this device.</p>
   <button class="btn plain" id="signOut">Sign out</button>
 </section>
 </main>
@@ -170,7 +208,8 @@
 </form></dialog>
 
 <script src="clean.js?v=2"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 <script src="newsletter.js?v=4"></script>
+<script src="inbox.js?v=1"></script>
 </body>
 </html>

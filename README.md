@@ -8,4 +8,6 @@ A page for writing, publishing, hiding and deleting blog posts, and for changing
 
 **Newsletter.** Posts are emailed through Brevo as aki@akiduggar.com. The Brevo key is also typed in by the owner and kept in their browser. New sign-ups join the Brevo list "Monthly reflection" through the form link in `my-website/_data/settings.json`.
 
-**Files.** `index.html` is the page, `app.js` runs posts and settings, `newsletter.js` runs the newsletter, `clean.js` tidies pasted text, `style.css` is the look.
+**Messages.** The website's contact form also hands each message to a small Google Apps Script in the owner's own Google account (its code is in `inbox.js`). The script's link is public, in `inbox` in `my-website/_data/settings.json`. Reading, marking and deleting need the inbox key, which is only in the script and in the owner's browser. The script keeps up to about 500 KB, and lets go of the oldest read messages when it is full.
+
+**Files.** `index.html` is the page, `app.js` runs posts and settings, `newsletter.js` runs the newsletter, `inbox.js` runs the messages, `clean.js` tidies pasted text, `style.css` is the look.

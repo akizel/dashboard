@@ -78,6 +78,16 @@ form>.btn{margin-top:1.25rem}
 .record .link{padding:.3rem 0}
 .record .state{grid-column:1/-1}
 
+#v-messages>div>p:first-child{margin-top:1rem}
+.switch{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1.5rem;margin-top:1.5rem}
+.switch button:not(.link){font:400 1.0625rem/1.2 var(--sans);color:var(--ink-mid);background:none;border:0;border-bottom:2px solid #0000;padding:.7rem 0;cursor:pointer}
+.switch button[aria-pressed=true]{color:var(--ink);font-weight:600;border-color:var(--accent)}
+.messages{list-style:none;margin:.5rem 0 2rem}
+.messages li:not(.none){padding:1.5rem 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.messages h2{font-size:1.5rem;margin:0}
+.messages .hint{margin-top:.2rem}
+.said{white-space:pre-line;margin:.9rem 0}
+
 #toast{position:fixed;z-index:9;left:50%;bottom:1.5rem;width:max-content;max-width:calc(100vw - 2.5rem);transform:translate(-50%,150%);visibility:hidden;padding:.9rem 1.25rem;border-radius:6px;background:#260a18;color:#fff;transition:transform .3s cubic-bezier(.22,1,.36,1),visibility 0s .3s}
 #toast.show{transform:translate(-50%,0);visibility:visible;transition-delay:0s}
 #toast.bad{background:#a3281e}#toast a{color:#ffe08a}
