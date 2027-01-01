@@ -10,4 +10,6 @@ A page for writing, publishing, hiding and deleting blog posts, and for changing
 
 **Messages.** The website's contact form also hands each message to a small Google Apps Script in the owner's own Google account (its code is in `inbox.js`). The script's link is public, in `inbox` in `my-website/_data/settings.json`. Reading, marking and deleting need the inbox key, which is only in the script and in the owner's browser. The script keeps up to about 500 KB, and lets go of the oldest read messages when it is full.
 
-**Files.** `index.html` is the page, `app.js` runs posts and settings, `newsletter.js` runs the newsletter, `inbox.js` runs the messages, `clean.js` tidies pasted text, `style.css` is the look.
+**Stats.** GoatCounter counts visits to the website (its `stats.js` sends them; the account's name is in `stats` in `my-website/_data/settings.json`). The Stats page reads them with a key that is typed in by the owner, kept in their browser, and only allowed to read statistics.
+
+**Files.** `index.html` is the page, `app.js` runs posts and settings, `newsletter.js` runs the newsletter, `inbox.js` runs the messages, `stats.js` runs the stats, `clean.js` tidies pasted text, `style.css` is the look.
