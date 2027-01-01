@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer"/>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://raw.githubusercontent.com/akizel/my-website/ https://akiduggar.com; connect-src https://api.github.com/repos/akizel/my-website https://api.github.com/repos/akizel/my-website/ https://akiduggar.com https://api.brevo.com https://*.sibforms.com https://script.google.com https://script.googleusercontent.com https://*.goatcounter.com; form-action 'none'; base-uri 'none'"/>
 <title>Dashboard | Akhil Jain</title>
-<link rel="stylesheet" href="style.css?v=8"/>
+<link rel="stylesheet" href="style.css?v=9"/>
 </head>
 <body>
 
@@ -220,7 +220,8 @@
 
   <div id="statsRead" hidden>
     <div id="statsBody">
-      <div class="panel">
+      <div class="panel" id="statsTop">
+        <p id="statsOnly" class="only" hidden>Only visits to <b id="statsOnlyName"></b><button class="link" id="statsAll">Show the whole site</button></p>
         <p class="total"><b id="statsTotal"></b> <span id="statsLabel"></span></p>
         <p id="statsBefore"></p>
         <p id="statsNone">Nothing counted in this time yet. A new visit shows up here within a minute.</p>
@@ -236,15 +237,26 @@
           <details><summary>Show as a table</summary><table><thead><tr><th>When</th><th>Visits</th></tr></thead><tbody id="chartTable"></tbody></table></details>
         </div>
       </div>
-      <div id="statsParts" class="parts">
-        <div><h2>What they open</h2><ul id="statsPages" class="counts"></ul></div>
-        <div><h2>Where they come from</h2><ul id="statsFrom" class="counts"></ul></div>
-        <div><h2>Which country they're in</h2><ul id="statsCountries" class="counts"></ul></div>
-        <div><h2>What they read it on</h2><ul id="statsDevices" class="counts"></ul></div>
+      <div id="statsParts" hidden>
+        <div class="does"><h2>What people do</h2><ul id="statsActions" class="actions"></ul></div>
+        <p id="statsEnded" class="ended"></p>
+        <div class="parts">
+          <div>
+            <div><h2>Pages</h2><p class="hint">Press a page to see only its visitors.</p><ul id="statsPages" class="counts"></ul></div>
+            <div><h2>How far down your home page</h2><p class="hint">Who stopped at each part, from top to bottom.</p><ul id="statsReach" class="counts"></ul></div>
+            <div><h2>Countries</h2><ul id="statsCountries" class="counts"></ul></div>
+          </div>
+          <div>
+            <div><h2>Where they come from</h2><ul id="statsFrom" class="counts"></ul></div>
+            <div><h2>When they visit</h2><p class="hint" id="statsBusy"></p><table class="times"><tbody id="statsTimes"></tbody></table></div>
+            <div><h2>Devices</h2><ul id="statsDevices" class="counts"></ul></div>
+          </div>
+        </div>
       </div>
     </div>
     <div class="notes">
       <p><b>What counts as a visit.</b> One person opening one page. Opening it again within a few hours doesn't count twice. Someone who opens your home page and then a post counts once for each.</p>
+      <p><b>What people do</b> and how far they read have been counted since 1 January 2027. It is counted without who did it.</p>
       <p><b>Your own visits count too.</b> To leave them out, <a href="https://akiduggar.com/#my-visits" target="_blank" rel="noopener">open your site with this link</a> once in each browser you use. Opening it again counts you again.</p>
     </div>
   </div>
@@ -291,6 +303,6 @@
 <script src="app.js?v=12"></script>
 <script src="newsletter.js?v=4"></script>
 <script src="inbox.js?v=2"></script>
-<script src="stats.js?v=1"></script>
+<script src="stats.js?v=2"></script>
 </body>
 </html>
