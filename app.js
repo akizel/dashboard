@@ -213,7 +213,9 @@ async function route() {
     if (!editing) current = null;
     const name = editing ? "edit" : ["posts", "messages", "newsletter", "stats", "settings", "connect"].includes(view) ? view : "posts";
     document.querySelectorAll("main>section").forEach(function (s) { s.hidden = s.id !== "v-" + name; });
+    $("opening").hidden = true;
     $("top").hidden = name === "connect";
+    setMenu(false);
     document.querySelectorAll(".top nav a").forEach(function (a) {
         if (a.hash === "#" + (editing ? "posts" : name)) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
@@ -227,6 +229,16 @@ async function route() {
     scrollTo(0, 0);
 }
 addEventListener("hashchange", route);
+
+// Phone menu, the same as on the website
+function setMenu(open) {
+    $("top").classList.toggle("open", open);
+    $("menuBtn").setAttribute("aria-expanded", open);
+}
+$("menuBtn").addEventListener("click", function () { setMenu(!$("top").classList.contains("open")); });
+document.addEventListener("click", function (e) { if (!$("top").contains(e.target) || e.target.closest("a")) setMenu(false); });
+document.addEventListener("keydown", function (e) { if (e.key === "Escape" && $("top").classList.contains("open")) { setMenu(false); $("menuBtn").focus(); } });
+$("year").textContent = new Date().getFullYear();
 
 $("connectForm").addEventListener("submit", function (e) {
     e.preventDefault();
