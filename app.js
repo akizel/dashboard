@@ -30,6 +30,7 @@ const OLD_NOTE = "Your address comes to me through a service called Web3Forms. I
 let token = localStorage.getItem("dash-token") || sessionStorage.getItem("dash-token") || "";
 let posts = [];          // what is on GitHub
 let settings = null;     // { data, sha }
+let photos = [];         // paths of the blog photos on GitHub
 let current = null;      // the post in the editor
 let busy = false;
 
@@ -94,6 +95,7 @@ async function load() {
         settingsSha ? read("_data/settings.json") : null
     ]);
     posts = results[0];
+    photos = [...state.files.keys()].filter(function (p) { return p.startsWith("img/blog/"); });
     settings = results[1] ? { data: JSON.parse(results[1]), sha: settingsSha } : null;
 }
 // One commit for the post and its photos together, so the site never shows half a change.
@@ -115,7 +117,7 @@ async function save(message, files, expected) {
             error.stale = !!wrong[1];
             throw error;
         }
-        const tree = await api("/git/trees", "POST", { base_tree: now.tree, tree: entries });
+        const tree = await api("/git/trees", "POST", { base_tree: now.tree, tree: entries.filter(function (e) { return e.sha !== null || now.files.has(e.path); }) });   // GitHub refuses to remove what is already gone
         const commit = await api("/git/commits", "POST", { message: message, tree: tree.sha, parents: [now.head] });
         try {
             await api("/git/refs/heads/" + BRANCH, "PATCH", { sha: commit.sha, force: false });
@@ -129,7 +131,7 @@ async function save(message, files, expected) {
 /* ---------- Post files ---------- */
 function parsePost(path, sha, text) {
     const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
-    const post = { id: path, path: path, sha: sha, slug: path.slice(18, -5), title: "", kind: "Essay", date: path.slice(7, 17), published: true, publish_at: "", summary: "", cover: "", cover_alt: "", body: "" };
+    const post = { id: path, path: path, sha: sha, slug: path.slice(18, -5), title: "", kind: "Essay", date: path.slice(7, 17), published: true, publish_at: "", summary: "", cover: "", cover_alt: "", cover_size: "", body: "" };
     if (!match) { post.body = text; return post; }
     for (const line of match[1].split(/\r?\n/)) {
         const cut = line.indexOf(":");
@@ -138,7 +140,7 @@ function parsePost(path, sha, text) {
         if (value[0] === '"') { try { value = JSON.parse(value); } catch (err) { /* keep the text as it is */ } }
         if (key === "published") post.published = value !== "false";
         else if (key === "date") post.date = value.slice(0, 10);
-        else if (["title", "kind", "summary", "cover", "cover_alt", "updated", "publish_at"].includes(key)) post[key] = value;
+        else if (["title", "kind", "summary", "cover", "cover_alt", "cover_size", "updated", "publish_at"].includes(key)) post[key] = value;
     }
     post.body = match[2].trim().replace(/&#123;/g, "{");
     return post;
@@ -148,7 +150,7 @@ function writePost(post, version) {
     return ["---", "title: " + q(post.title), "kind: " + q(post.kind), "date: " + post.date, "published: " + post.published,
         // The website's own job looks for this line, publishes the post at that time and removes the line
         ...(post.publish_at ? ["publish_at: " + q(post.publish_at)] : []),
-        "summary: " + q(post.summary), "cover: " + q(post.cover), "cover_alt: " + q(post.cover_alt), "updated: " + q(version), "---",
+        "summary: " + q(post.summary), "cover: " + q(post.cover), "cover_alt: " + q(post.cover_alt), ...(post.cover && post.cover_size ? ["cover_size: " + q(post.cover_size)] : []), "updated: " + q(version), "---",
         post.body.replace(/\{(?=[{%])/g, "&#123;"), ""].join("\n");
 }
 const slugify = function (title) {
@@ -174,17 +176,20 @@ function toast(text, bad, link) {
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { box.className = ""; }, bad || link ? 20000 : 5000);
 }
-function ask(text, yes, wantsLink) {
+// `field`, if given, asks for a line of text too: { type, value, placeholder, optional }. The answer is then that text, or false if cancelled.
+function ask(text, yes, field) {
     $("askText").textContent = text;
     $("askYes").textContent = yes;
-    $("askInput").hidden = !wantsLink;
-    $("askInput").required = !!wantsLink;
-    $("askInput").value = "";
+    $("askInput").type = field && field.type || "text";
+    $("askInput").hidden = !field;
+    $("askInput").required = !!field && !field.optional;
+    $("askInput").placeholder = field && field.placeholder || "";
+    $("askInput").value = field && field.value || "";
     const box = $("ask");
     box.returnValue = "no";
     box.showModal();
     return new Promise(function (ok) {
-        box.addEventListener("close", function () { ok(box.returnValue === "yes" ? (wantsLink ? $("askInput").value : true) : false); }, { once: true });
+        box.addEventListener("close", function () { ok(box.returnValue === "yes" ? (field ? $("askInput").value : true) : false); }, { once: true });
     });
 }
 async function working(button, label, job) {
@@ -205,15 +210,28 @@ async function route() {
     let view = location.hash.slice(1) || "posts";
     if (!token) view = "connect";
     else if (!loaded) {
-        try { await load(); loaded = true; }
-        catch (err) { toast(err.message, true); view = "connect"; }
+        $("opening").textContent = "Opening your dashboard…";
+        $("openAgain").hidden = true;
+        try { await load(); loaded = true; if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); }   // asks the browser not to clear drafts by itself
+        catch (err) {
+            console.error(err);
+            // Only a refused key needs a new sign-in. Anything else, such as a lost connection, just needs another try
+            if (err.status !== 401 && err.status !== 404) {
+                document.querySelectorAll("main>section").forEach(function (s) { s.hidden = true; });
+                $("opening").textContent = err.message;
+                $("opening").hidden = $("openAgain").hidden = false;
+                return;
+            }
+            toast(err.message, true);
+            view = "connect";
+        }
     }
     const editing = view.startsWith("edit/") && await openPost(decodeURIComponent(view.slice(5)));
     if (view.startsWith("edit/") && !editing) { location.hash = "posts"; return; }
     if (!editing) current = null;
     const name = editing ? "edit" : ["posts", "messages", "newsletter", "stats", "settings", "connect"].includes(view) ? view : "posts";
     document.querySelectorAll("main>section").forEach(function (s) { s.hidden = s.id !== "v-" + name; });
-    $("opening").hidden = true;
+    $("opening").hidden = $("openAgain").hidden = true;
     $("top").hidden = name === "connect";
     setMenu(false);
     document.querySelectorAll(".top nav a").forEach(function (a) {
@@ -229,6 +247,12 @@ async function route() {
     scrollTo(0, 0);
 }
 addEventListener("hashchange", route);
+$("tryAgain").addEventListener("click", route);
+$("otherKey").addEventListener("click", function () {
+    $("opening").hidden = $("openAgain").hidden = true;
+    $("v-connect").hidden = false;
+    $("token").focus();
+});
 
 // Phone menu, the same as on the website
 function setMenu(open) {
@@ -331,7 +355,7 @@ const partOf = function (post, part) {
     if (part === "cover") return post.cover + "\n" + (post.cover ? post.cover_alt : "");
     return post[part].replace(/\s+/g, " ").trim();
 };
-const copyPart = function (to, from, part) { to[part] = from[part]; if (part === "cover") to.cover_alt = from.cover_alt; };
+const copyPart = function (to, from, part) { to[part] = from[part]; if (part === "cover") { to.cover_alt = from.cover_alt; to.cover_size = from.cover_size; } };
 const listed = function (parts) { return parts.map(function (p) { return PARTS[p]; }).join(", ").replace(/, ([^,]*)$/, " and $1"); };
 // Compares the draft with the version it started from. What Akhil didn't touch comes from the newer version,
 // what they did touch stays theirs, and what changed on both sides is a clash they decide on.
@@ -396,7 +420,7 @@ async function openPost(id) {
             kept = null;
         } else if (caught) kept = caught.post;
     }
-    const post = kept || live || { title: "", kind: categories()[0], date: today(), published: false, publish_at: "", summary: "", cover: "", cover_alt: "", body: "" };
+    const post = kept || live || { title: "", kind: categories()[0], date: today(), published: false, publish_at: "", summary: "", cover: "", cover_alt: "", cover_size: "", body: "" };
     current = Object.assign({}, post, { id: id, live: live || null, dirty: false, changed: !!kept });
     fill(post);
     showNews(!caught ? "" : caught.post ? caught.text : "This post was changed somewhere else. The newest version is open now.");
@@ -404,7 +428,7 @@ async function openPost(id) {
     return true;
 }
 function fill(post) {
-    ["cover", "cover_alt", "clash"].forEach(function (key) { current[key] = post[key]; });
+    ["cover", "cover_alt", "cover_size", "clash"].forEach(function (key) { current[key] = post[key]; });
     $("title").value = post.title;
     $("summary").value = post.summary;
     showKinds(post.kind);
@@ -424,6 +448,8 @@ function refreshBar() {
     $("hideBtn").hidden = !out && !planned;
     $("hideBtn").textContent = planned ? "Cancel schedule" : "Hide from site";
     $("nowBtn").hidden = !planned;
+    $("viewBtn").hidden = !out;
+    if (out) $("viewBtn").href = SITE + "/blog/" + live.slug + "/";
     $("timeBtn").hidden = out;
     $("timeBtn").textContent = planned ? "Change time" : "Schedule";
     $("discardBtn").hidden = !(live && current.changed);
@@ -433,7 +459,7 @@ function collect() {
     return {
         id: current.id, path: current.path, sha: current.sha, slug: current.slug, published: current.published, publish_at: current.publish_at || "",
         title: $("title").value.replace(/\s+/g, " ").trim(), summary: $("summary").value.replace(/\s+/g, " ").trim(),
-        kind: $("kind").value, date: $("date").value || today(), cover: current.cover, cover_alt: current.cover_alt, clash: current.clash || [],
+        kind: $("kind").value, date: $("date").value || today(), cover: current.cover, cover_alt: current.cover_alt, cover_size: current.cover_size || "", clash: current.clash || [],
         body: cleanHtml($("body").innerHTML, forFile)
     };
 }
@@ -495,12 +521,28 @@ $("tools").addEventListener("click", async function (e) {
     if (b.dataset.cmd) document.execCommand(b.dataset.cmd);
     if (b.dataset.act === "photo") { rememberPlace(); pickFile(addPhoto); }
     if (b.dataset.act === "link") {
+        const at = getSelection().anchorNode, old = at && (at.closest ? at : at.parentElement).closest("#body a");
         rememberPlace();
+        if (old) {
+            if (!await ask("These words link to " + old.getAttribute("href") + ". Remove the link?", "Remove link")) return;
+            restorePlace();
+            getSelection().selectAllChildren(old);
+            document.execCommand("unlink");
+            return touched();
+        }
         if (place.collapsed) return toast("Select the words you want to turn into a link first.");
-        const url = await ask("Where should this link go?", "Add link", true);
+        const url = await ask("Where should this link go?", "Add link", { type: "url", placeholder: "https://" });
         restorePlace();
         if (url && /^https?:/i.test(url)) document.execCommand("createLink", false, url);
     }
+    touched();
+});
+$("body").addEventListener("click", async function (e) {
+    const img = e.target;
+    if (img.tagName !== "IMG") return;
+    const said = await ask("What does this photo show? Screen readers and search engines use it.", "Save", { value: img.alt, placeholder: "Such as: Speaking on a panel in Delhi", optional: true });
+    if (said === false || !current || !img.isConnected) return;
+    img.alt = said.replace(/\s+/g, " ").trim();
     touched();
 });
 let place = null;
@@ -527,17 +569,21 @@ async function shrink(file) {
     pen.fillStyle = "#fff";
     pen.fillRect(0, 0, canvas.width, canvas.height);
     pen.drawImage(picture, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", .84);   // some email programs can't show anything newer
+    return { src: canvas.toDataURL("image/jpeg", .84), width: canvas.width, height: canvas.height };   // some email programs can't show anything newer
 }
 async function addPhoto(file) {
     if (!place || !$("body").contains(place.startContainer)) rememberPlace();
     try {
         const img = document.createElement("img");
-        img.src = await shrink(file);
+        const small = await shrink(file);
+        img.src = small.src;
         img.alt = "";
+        img.width = small.width;
+        img.height = small.height;
         restorePlace();
         document.execCommand("insertHTML", false, img.outerHTML);
         touched();
+        toast("Photo added. Press it to say what it shows, for people who can't see it.");
     } catch (err) { toast(err.message, true); }
     place = null;
 }
@@ -547,7 +593,12 @@ function showCover() {
     const button = function (text, act) { const b = document.createElement("button"); b.className = "link"; b.textContent = text; b.onclick = act; return b; };
     const choose = function () {
         pickFile(async function (file) {
-            try { current.cover = await shrink(file); touched(); showCover(); } catch (err) { toast(err.message, true); }
+            try {
+                const small = await shrink(file);
+                current.cover = small.src;
+                current.cover_size = small.width + "x" + small.height;
+                touched(); showCover();
+            } catch (err) { toast(err.message, true); }
         });
     };
     if (!current.cover) return box.append(button("Add a cover photo", choose));
@@ -561,7 +612,7 @@ function showCover() {
     alt.oninput = function () { current.cover_alt = alt.value; touched(); };
     const row = document.createElement("div");
     row.className = "row";
-    row.append(button("Change photo", choose), button("Remove photo", function () { current.cover = current.cover_alt = ""; touched(); showCover(); }));
+    row.append(button("Change photo", choose), button("Remove photo", function () { current.cover = current.cover_alt = current.cover_size = ""; touched(); showCover(); }));
     box.append(img, alt, row);
 }
 
@@ -673,12 +724,22 @@ $("discardBtn").addEventListener("click", async function () {
     await openPost(id);
     grow($("title")); grow($("summary"));
 });
+// A deleted post takes its photos along, or they would stay on the site for anyone with their address. One that another post shows is kept.
+function photosOf(post) {
+    const shown = function (p) { return p.cover + " " + p.body; };
+    const others = posts.filter(function (p) { return p.id !== post.id; }).map(shown).join(" ");
+    return photos.filter(function (path) {
+        // Also the earlier photos of this post, which the dashboard named after it
+        const name = path.slice("img/blog/".length), own = name.startsWith(post.slug + "-") && /^[a-z0-9]{8}-\d+\.(jpg|png|webp)$/.test(name.slice(post.slug.length + 1));
+        return (own || shown(post).includes("/" + path)) && !others.includes("/" + path);
+    });
+}
 $("deleteBtn").addEventListener("click", async function () {
     const live = current.live;
-    if (!await ask(live ? "Delete this post from your site? To keep it, hide it instead." : "Delete this draft? It can't be recovered.", "Delete")) return;
+    if (!await ask(live ? "Delete this post and its photos from your site? If you emailed it, the photos disappear from that email too. To keep it, hide it instead." : "Delete this draft? It can't be recovered.", "Delete")) return;
     working(this, "Deleting…", async function () {
         if (live) {
-            try { await save("Delete post: " + live.title, [{ path: live.path, remove: true }], [live.path, live.sha]); }
+            try { await save("Delete post: " + live.title, [live.path].concat(photosOf(live)).map(function (path) { return { path: path, remove: true }; }), [live.path, live.sha]); }
             catch (err) { throw err.stale ? await bringIn("deleted") : err; }
             await load();
         }

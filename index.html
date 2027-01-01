@@ -8,7 +8,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://raw.githubusercontent.com/akizel/my-website/ https://akiduggar.com; connect-src https://api.github.com/repos/akizel/my-website https://api.github.com/repos/akizel/my-website/ https://akiduggar.com https://api.brevo.com https://*.sibforms.com https://script.google.com https://script.googleusercontent.com https://*.goatcounter.com; form-action 'none'; base-uri 'none'"/>
 <title>Dashboard | Akhil Jain</title>
 <link rel="icon" href="https://akiduggar.com/favicon.svg" type="image/svg+xml"/>
-<link rel="stylesheet" href="style.css?v=10"/>
+<link rel="apple-touch-icon" href="apple-touch-icon.png"/>
+<meta name="theme-color" content="#f8eddd"/>
+<link rel="stylesheet" href="style.css?v=11"/>
 </head>
 <body>
 
@@ -27,7 +29,8 @@
 
 <main>
 <noscript>This dashboard needs JavaScript.</noscript>
-<p id="opening" class="opening">Opening your dashboard…</p>
+<p id="opening" class="opening" role="status">Opening your dashboard…</p>
+<div id="openAgain" class="opening again" hidden><button class="btn" id="tryAgain">Try again</button><button class="link" id="otherKey">Sign in with another key</button></div>
 
 <section id="v-connect" class="narrow" hidden>
   <h1>Sign in to your dashboard</h1>
@@ -58,6 +61,7 @@
     <a href="#posts">All posts</a>
     <span id="editState" class="state"></span>
     <span class="grow"></span>
+    <a id="viewBtn" target="_blank" rel="noopener">View on site</a>
     <button class="link" id="deleteBtn">Delete</button>
     <button class="link" id="discardBtn">Undo my changes</button>
     <button class="link" id="hideBtn">Hide from site</button>
@@ -292,7 +296,7 @@
 
 <dialog id="ask"><form method="dialog">
   <p id="askText"></p>
-  <input type="url" id="askInput" placeholder="https://" aria-label="Link address"/>
+  <input id="askInput" aria-labelledby="askText"/>
   <div class="row"><button class="btn" value="yes" id="askYes"></button><button class="btn plain" value="no" formnovalidate>Cancel</button></div>
 </form></dialog>
 
@@ -312,9 +316,9 @@
   <div class="row"><button class="btn" value="yes">Save</button><button class="btn plain" value="no" formnovalidate>Cancel</button></div>
 </form></dialog>
 
-<script src="clean.js?v=2"></script>
-<script src="app.js?v=13"></script>
-<script src="newsletter.js?v=4"></script>
+<script src="clean.js?v=3"></script>
+<script src="app.js?v=14"></script>
+<script src="newsletter.js?v=5"></script>
 <script src="inbox.js?v=2"></script>
 <script src="stats.js?v=2"></script>
 </body>

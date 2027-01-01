@@ -31,6 +31,8 @@ function cleanHtml(html, imageSrc) {
                 if (!src) continue;
                 el.setAttribute("src", src);
                 el.setAttribute("alt", node.getAttribute("alt") || "");
+                // With its size known, the page keeps room for a photo that is still loading
+                for (const side of ["width", "height"]) if (/^[1-9]\d{0,4}$/.test(node.getAttribute(side) || "")) el.setAttribute(side, node.getAttribute(side));
             }
             walk(node, el);
             to.append(el);
