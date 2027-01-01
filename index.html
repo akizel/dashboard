@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <meta name="robots" content="noindex, nofollow"/>
 <meta name="referrer" content="no-referrer"/>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://raw.githubusercontent.com/akizel/my-website/ https://akiduggar.com; connect-src https://api.github.com/repos/akizel/my-website https://api.github.com/repos/akizel/my-website/ https://akiduggar.com https://api.brevo.com https://*.sibforms.com https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://raw.githubusercontent.com/akizel/my-website/ https://akiduggar.com; connect-src https://api.github.com/repos/akizel/my-website https://api.github.com/repos/akizel/my-website/ https://akiduggar.com https://api.brevo.com https://*.sibforms.com https://script.google.com https://script.googleusercontent.com https://*.goatcounter.com; form-action 'none'; base-uri 'none'"/>
 <title>Dashboard | Akhil Jain</title>
-<link rel="stylesheet" href="style.css?v=5"/>
+<link rel="stylesheet" href="style.css?v=6"/>
 </head>
 <body>
 
@@ -17,6 +17,7 @@
     <a href="#posts">Posts</a>
     <a href="#messages">Messages<span id="inboxCount"></span></a>
     <a href="#newsletter">Newsletter</a>
+    <a href="#stats">Stats</a>
     <a href="#settings">Settings</a>
     <a href="https://akiduggar.com" target="_blank" rel="noopener">View site</a>
   </nav>
@@ -189,12 +190,62 @@
   <form class="settings" data-fields="signup"></form>
 </section>
 
+<section id="v-stats" class="narrow" hidden>
+  <h1>Stats</h1>
+  <div id="statsWait" hidden><p id="statsState" class="none" role="status"></p></div>
+
+  <div id="statsSetup" hidden>
+    <form id="statsForm">
+      <div id="statsNew">
+        <p>See how many people visit your site, which pages they open and where they come from. GoatCounter does the counting. It is free for a personal site, uses no cookies and doesn't identify your visitors. You do this once.</p>
+        <ol>
+          <li><a href="https://www.goatcounter.com/signup" target="_blank" rel="noopener">Create a GoatCounter account</a>. For the account name, <b>akiduggar</b> works well if it's free. For the site domain, type <b>akiduggar.com</b>.</li>
+          <li>Open the email GoatCounter sends you and press its link, so it knows the address is yours.</li>
+        </ol>
+        <label for="statsSite">Your GoatCounter address</label>
+        <input type="text" id="statsSite" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="akiduggar.goatcounter.com"/>
+      </div>
+      <p id="statsAgain" hidden>Your stats need a key on each device. The one you made before works: press <b>show</b> next to it on the page below.</p>
+      <p class="gap">Now open <a id="statsKeyLink" target="_blank" rel="noopener">GoatCounter's API page</a>. Under <b>Add new API token</b>, type any name, tick only <b>Read statistics</b>, and press <b>Add new</b>. Then press <b>show</b> in the list, copy the key, and paste it here.</p>
+      <label for="statsKey">Your GoatCounter key</label>
+      <input type="password" id="statsKey" autocomplete="off" required/>
+      <p class="hint">It stays in this browser and can only read your stats.</p>
+      <button class="btn">Show my stats</button>
+    </form>
+  </div>
+
+  <div id="statsRead" hidden>
+    <div class="switch" id="statsRange"><button data-days="7">7 days</button><button data-days="30">30 days</button><button data-days="90">90 days</button><button data-days="365">12 months</button></div>
+    <div id="statsBody">
+      <p class="total"><b id="statsTotal"></b> <span id="statsLabel"></span></p>
+      <p id="statsBefore" class="hint"></p>
+      <p id="statsNone" class="none">No visits counted in this time. A new visit shows up here within a minute.</p>
+      <div id="statsParts">
+        <div id="chart" class="chart" role="img" tabindex="0">
+          <span id="chartTop" class="tick"></span><span id="chartHalf" class="tick half"></span>
+          <div id="chartBars" class="bars"></div>
+          <div id="chartTip" class="tip" hidden></div>
+        </div>
+        <div class="ends"><span id="chartStart"></span><span id="chartEnd"></span></div>
+        <details><summary>Show the numbers</summary><table><thead><tr><th>When</th><th>Visits</th></tr></thead><tbody id="chartTable"></tbody></table></details>
+        <div><h2>Pages</h2><ul id="statsPages" class="counts"></ul></div>
+        <div><h2>Where people come from</h2><ul id="statsFrom" class="counts"></ul></div>
+        <div><h2>Countries</h2><ul id="statsCountries" class="counts"></ul></div>
+        <div><h2>Devices</h2><ul id="statsDevices" class="counts"></ul></div>
+      </div>
+    </div>
+    <h2>What counts as a visit</h2>
+    <p>One person opening one page. Opening it again within a few hours doesn't count twice. Someone who opens your home page and then a post counts once for each.</p>
+    <p class="gap">Your own visits count too. To leave them out, <a href="https://akiduggar.com/#my-visits" target="_blank" rel="noopener">open your site with this link</a> once in each browser you use. Opening it again counts you again.</p>
+  </div>
+</section>
+
 <section id="v-settings" class="narrow" hidden>
   <h1>Settings</h1>
   <h2>Blog wording</h2>
   <form class="settings" data-fields="blog"></form>
   <h2>This device</h2>
-  <p>Signing out removes your GitHub, Brevo and inbox keys from this browser. Drafts stay on this device.</p>
+  <p>Signing out removes your GitHub, Brevo, inbox and stats keys from this browser. Drafts stay on this device.</p>
   <button class="btn plain" id="signOut">Sign out</button>
 </section>
 </main>
@@ -208,8 +259,9 @@
 </form></dialog>
 
 <script src="clean.js?v=2"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 <script src="newsletter.js?v=4"></script>
 <script src="inbox.js?v=2"></script>
+<script src="stats.js?v=1"></script>
 </body>
 </html>
