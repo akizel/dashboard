@@ -4,6 +4,8 @@
 let statsKey = localStorage.getItem("dash-stats") || sessionStorage.getItem("dash-stats") || "";
 let statsDays = 30;
 let statsAsked = 0;   // so a slow answer for one period can't replace a newer one
+let statsPage = null; // the one page looked at, { id, path, name }, or null for the whole site
+const statsKept = new Map();   // answers from the last few minutes, so going back to a period is instant
 let bars = [];        // what the chart shows: { label, short, count }
 
 function forgetStats() {
@@ -11,40 +13,56 @@ function forgetStats() {
     sessionStorage.removeItem("dash-stats");
     statsKey = "";
     statsAsked++;
+    statsPage = null;
+    statsKept.clear();
     $("statsRead").hidden = true;
 }
 
 /* ---------- Asking GoatCounter ---------- */
 const pause = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+// GoatCounter takes 4 requests a second. The browser sends 2 for each question (it first checks that it may ask),
+// so questions go out one after the other, a little over half a second apart. A refused check looks like a lost connection.
 let statsTurn = Promise.resolve();
-async function statsApi(path, query, site, key) {
+async function statsApi(path, query, options) {
+    const o = options || {};
     for (let attempt = 0; ; attempt++) {
-        // It allows 4 questions a second, so they go out one after the other
         const turn = statsTurn;
-        statsTurn = turn.then(function () { return pause(260); });
+        statsTurn = turn.then(function () { return o.wanted && !o.wanted() ? null : pause(550); });
         await turn;
+        if (o.wanted && !o.wanted()) { const error = new Error("No longer needed."); error.stale = true; throw error; }
         let response;
         try {
-            response = await fetch("https://" + (site || settings.data.stats) + ".goatcounter.com/api/v0/" + path + "?" + new URLSearchParams(query || {}), {
-                cache: "no-store", credentials: "omit", headers: { Authorization: "Bearer " + (key || statsKey), "Content-Type": "application/json" }
+            response = await fetch("https://" + (o.site || settings.data.stats) + ".goatcounter.com/api/v0/" + path + "?" + new URLSearchParams(query || {}), {
+                cache: "no-store", credentials: "omit", headers: { Authorization: "Bearer " + (o.key || statsKey), "Content-Type": "application/json" }
             });
         } catch (err) {
-            throw new Error("Couldn't reach GoatCounter. Check your connection and the address, and try again.");
+            if (navigator.onLine && attempt < 3) { await pause(1000 + attempt * 1000); continue; }
+            throw new Error(navigator.onLine ? "GoatCounter isn't answering right now. Try again in a minute." : "You seem to be offline. Check your connection and try again.");
         }
         if (response.ok) return response.json();
-        if (response.status === 429 && attempt < 3) { await pause(1100); continue; }
+        if (response.status === 429 && attempt < 3) { await pause(1000 + attempt * 1000); continue; }
         const error = new Error(
             response.status === 401 ? "GoatCounter doesn't accept that key. Copy it again from its API page." :
             response.status === 403 ? "That key isn't allowed to read your stats. Make a new one with Read statistics ticked." :
+            response.status === 429 ? "GoatCounter needs a short break. Try again in a few minutes." :
             "GoatCounter couldn't answer (error " + response.status + "). Try again in a minute.");
         error.key = response.status === 401 || response.status === 403;
         throw error;
     }
 }
+function statsAnswer(path, query, wanted) {
+    const name = path + "?" + new URLSearchParams(query), kept = statsKept.get(name);
+    if (kept && Date.now() - kept.time < 180000) return kept.answer;
+    const answer = statsApi(path, query, { wanted: wanted });
+    statsKept.set(name, { time: Date.now(), answer: answer });
+    answer.catch(function () { statsKept.delete(name); });
+    return answer;
+}
 
 /* ---------- The page ---------- */
 async function showStats() {
     const show = function (id) { ["statsWait", "statsSetup", "statsRead"].forEach(function (one) { $(one).hidden = one !== id; }); $("statsRange").hidden = id !== "statsRead"; };
+    const shown = !$("statsRead").hidden;
     if (!settings || !("stats" in settings.data)) { $("statsState").textContent = "Your website isn't ready for this yet."; return show("statsWait"); }
     const site = settings.data.stats;
     if (!site || !statsKey) {
@@ -54,33 +72,47 @@ async function showStats() {
         showKeyLink();
         return show("statsSetup");
     }
-    if ($("statsRead").hidden) { $("statsState").textContent = "Getting your stats…"; show("statsWait"); }
+    if (!shown) { $("statsState").textContent = "Getting your stats…"; show("statsWait"); $("statsParts").hidden = true; }
     document.querySelectorAll("#statsRange button").forEach(function (b) { b.setAttribute("aria-pressed", +b.dataset.days === statsDays); });
-    $("statsBody").classList.add("old");
+    $("statsTop").classList.add("old");
+    $("statsParts").classList.add("old");
     const asked = ++statsAsked;
+    const wanted = function () { return asked === statsAsked && !$("v-stats").hidden; };
     try {
-        // Whole days on this device's clock. The day by day numbers go back twice as far, for the comparison.
-        const first = new Date();
-        const days = statsDays === 365 ? Math.round((Date.UTC(first.getFullYear(), first.getMonth(), first.getDate()) - Date.UTC(first.getFullYear(), first.getMonth() - 11, 1)) / 864e5) + 1 : statsDays;   // whole months
+        const paths = [];
+        for (let more = true; more;) {
+            const found = await statsAnswer("paths", { limit: 200, after: paths.length ? paths[paths.length - 1].id : 0 }, wanted);
+            paths.push(...(found.paths || []));
+            more = found.more && paths.length < 1000;
+        }
+        // What people do is counted next to the visits, so visits are asked for by page
+        const pages = paths.filter(function (p) { return !p.event; });
+        const only = { include_paths: statsPage ? statsPage.id : pages.map(function (p) { return p.id; }).join(",") };
+        // Whole days on this device's clock. The day by day numbers cover two years: every period, and the one before it.
         const midnight = function (back) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - back); return d.toISOString(); };
+        const first = new Date();
+        const length = statsDays === 365 ? Math.round((Date.UTC(first.getFullYear(), first.getMonth(), first.getDate()) - Date.UTC(first.getFullYear(), first.getMonth() - 11, 1)) / 864e5) + 1 : statsDays;   // whole months
         const end = new Date(new Date(midnight(-1)) - 1000).toISOString();
-        const range = { start: midnight(days - 1), end: end };
-        const top = Object.assign({ limit: 10 }, range);
-        const found = await Promise.all([
-            statsApi("stats/total", { start: midnight(days * 2 - 1), end: end }),
-            statsApi("stats/hits", top), statsApi("stats/toprefs", top), statsApi("stats/locations", top), statsApi("stats/sizes", range)
-        ]);
-        if (asked !== statsAsked) return;
+        const days = pages.length ? (await statsAnswer("stats/total", Object.assign({ start: midnight(735), end: end }, only), wanted)).stats || [] : [];
+        if (!wanted()) return;
         show("statsRead");
-        drawStats(days, found[0].stats || [], found[1].hits || [], found[2].stats || [], found[3].stats || [], found[4].stats || []);
+        const total = drawVisits(days, length);
+        $("statsTop").classList.remove("old");
+        if (!total) { $("statsParts").hidden = true; return; }
+        const range = { start: midnight(length - 1), end: end }, top = Object.assign({ limit: 20 }, range, only);
+        const found = await Promise.all([statsAnswer("stats/hits", Object.assign({ limit: 100 }, range), wanted), statsAnswer("stats/toprefs", top, wanted),
+            statsAnswer("stats/locations", top, wanted), statsAnswer("stats/sizes", Object.assign({}, range, only), wanted)]);
+        if (!wanted()) return;
+        drawParts(total, days.slice(-length), found[0].hits || [], found[1].stats || [], found[2].stats || [], found[3].stats || []);
+        $("statsParts").hidden = false;
+        $("statsParts").classList.remove("old");
     } catch (err) {
-        if (asked !== statsAsked) return;
+        if (err.stale || !wanted()) return;
         console.error(err);
         if (err.key) { forgetStats(); showStats(); }
         else if ($("statsRead").hidden) $("statsState").textContent = err.message;
+        else $("statsTop").classList.remove("old");
         toast(err.message, true);
-    } finally {
-        if (asked === statsAsked) $("statsBody").classList.remove("old");
     }
 }
 
@@ -89,14 +121,14 @@ const number = function (n) { return n.toLocaleString("en-IN"); };
 const visits = function (n) { return number(n) + (n === 1 ? " visit" : " visits"); };
 const sum = function (list) { return list.reduce(function (n, one) { return n + one; }, 0); };
 
-// The same place under one plain name, such as l.instagram.com and instagram.com/akiduggar
-const SOURCES = [[/^t\.co$|^(x|twitter)(\.com)?$/, "X"], [/(^|\.)google(\.[a-z.]+)?$/, "Google"],
-    ...["Instagram", "LinkedIn", "Facebook", "YouTube", "WhatsApp", "Bing", "ChatGPT"].map(function (name) { return [new RegExp("(^|\\.)" + name.toLowerCase() + "(\\.com)?$"), name]; })];
+// The same place under one plain name, such as ig, l.instagram.com and com.instagram.android
+const SOURCES = [["Instagram", "ig"], ["Facebook", "fb"], ["LinkedIn", "li"], ["YouTube", "yt"], ["WhatsApp", "wa"], ["Google"], ["Bing"], ["ChatGPT"], ["DuckDuckGo"], ["Threads"], ["Telegram"], ["Pinterest"], ["Reddit"], ["X", "twitter", "t.co", "x.com"]];
 function sourceName(text) {
-    if (!text) return "Opened directly, or not known";
-    const short = text.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
-    const known = SOURCES.find(function (s) { return s[0].test(short.split("/")[0].toLowerCase()); });
-    return known ? known[1] : short;
+    if (!text) return "Direct or unknown";
+    const short = text.replace(/^[a-z-]+:\/\//i, "").replace(/^(www|m)\./, "").replace(/\/$/, ""), host = short.split("/")[0].toLowerCase();
+    if (/^(brevo|newsletter|sendinblue)$|sibforms|brevo\.com$|sendibm/.test(host)) return "Your newsletter";
+    const known = SOURCES.find(function (s) { return s.some(function (one) { one = one.toLowerCase(); return host === one || (one.length > 3 && host.split(".").includes(one)); }); });
+    return known ? known[0] : short;
 }
 
 // Compared with the period before, unless counting had only just begun then
@@ -128,14 +160,18 @@ function group(now) {
     return list;
 }
 
-function drawStats(length, days, pages, from, countries, sizes) {
+const el = function (tag, text, name) { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (name) e.className = name; return e; };
+
+function drawVisits(days, length) {
     const now = days.slice(-length), total = sum(now.map(function (d) { return d.daily; }));
+    $("statsOnly").hidden = !statsPage;
+    if (statsPage) $("statsOnlyName").textContent = statsPage.name;
     $("statsTotal").textContent = number(total);
     $("statsLabel").textContent = (total === 1 ? "visit" : "visits") + " in the last " + PERIODS[statsDays];
-    $("statsBefore").textContent = compared(total, days.slice(0, -length), length);
+    $("statsBefore").textContent = compared(total, days.slice(0, -length).slice(-length), length);
     $("statsNone").hidden = total > 0;
-    $("chartBox").hidden = $("statsParts").hidden = !total;
-    if (!total) return;
+    $("chartBox").hidden = !total;
+    if (!total) return 0;
 
     bars = group(now);
     drawChart();
@@ -146,49 +182,100 @@ function drawStats(length, days, pages, from, countries, sizes) {
         ["Today", visits(now[now.length - 1].daily)],
         ["On an average day", perDay < 10 ? visits(Math.round(perDay * 10) / 10) : visits(Math.round(perDay))],
         ["Busiest day", new Date(busiest.day + "T00:00").toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" }) + ", " + visits(busiest.daily)]
-    ].map(function (f) {
-        const box = document.createElement("div"), name = document.createElement("dt"), value = document.createElement("dd");
-        name.textContent = f[0]; value.textContent = f[1];
-        box.append(name, value);
-        return box;
-    }));
+    ].map(function (f) { const box = el("div"); box.append(el("dt", f[0]), el("dd", f[1])); return box; }));
+    return total;
+}
 
-    drawList("statsPages", total, pages.map(function (p) {
-        return { name: p.path === "/" ? "Home page" : p.path.replace(/\/$/, "") === "/blog" ? "Blog" : (p.title || "").replace(/ \| Akhil Jain$/, "") || p.path, count: p.count };
+// What the website reports besides visits, and the parts of the home page from top to bottom
+const ACTIONS = [["signup", "joined the newsletter"], ["message", "sent you a message"], ["blog-button", "opened the blog from your home page"], ["talk", "played your Josh Talks video"],
+    ["to-instagram", "went to your Instagram"], ["to-linkedin", "went to your LinkedIn"], ["to-x", "went to your X"], ["share", "copied a post's link"]];
+const HOME = [["stories", "A few things I've learned"], ["work", "More than once, I considered walking away"], ["silence", "Ten days without talking"], ["running", "I still start too fast"],
+    ["samayik", "48 minutes of sitting still"], ["why", "Your purpose statement"], ["journey", "How I got here"], ["speaking", "Ask me to speak"], ["reflections", "Newsletter"], ["instagram", "Instagram"], ["contact", "Write to me"]];
+const plainPath = function (path) { return path.replace(/\/$/, "") || "/"; };
+const pageName = function (p) {
+    const path = plainPath(p.path);
+    return path === "/" ? "Home page" : path === "/blog" ? "Blog" : (p.title || "").replace(/ \| Akhil Jain$/, "") || p.path;
+};
+
+function drawParts(total, now, hits, from, countries, sizes) {
+    const pages = hits.filter(function (h) { return !h.event; });
+    const done = new Map(hits.filter(function (h) { return h.event; }).map(function (h) { return [h.path.replace(/^\//, ""), h.count]; }));
+    const only = statsPage && plainPath(statsPage.path);
+
+    $("statsActions").replaceChildren(...ACTIONS.map(function (a) {
+        const n = done.get(a[0]) || 0, li = el("li", undefined, n ? "" : "zero");
+        li.append(el("b", number(n)), el("span", a[1]));
+        return li;
     }));
+    $("statsActions").parentElement.hidden = !!statsPage;
+
+    // How many of a post's visitors reached its end
+    const ended = function (path) { const n = done.get("finished" + path); return n || path.startsWith("/blog/") ? number(n || 0) + " read to the end" : ""; };
+    drawList("statsPages", total, pages.map(function (p) {
+        const path = plainPath(p.path);
+        return { name: pageName(p), count: p.count, more: ended(path), press: function () { statsPage = { id: p.path_id, path: p.path, name: pageName(p) }; showStats(); scrollTo(0, 0); } };
+    }));
+    if (statsPage) $("statsPages").parentElement.hidden = true;
+    $("statsEnded").textContent = only ? ended(only) : "";
+
+    const home = pages.find(function (p) { return plainPath(p.path) === "/"; });
+    $("statsReach").parentElement.hidden = true;
+    if (home && (!only || only === "/")) drawList("statsReach", home.count, HOME.map(function (h) { return { name: h[1], count: done.get("part-" + h[0]) || 0 }; }), true);
+
     const sources = new Map();
     from.forEach(function (r) { const name = sourceName(r.name); sources.set(name, (sources.get(name) || 0) + r.count); });
     drawList("statsFrom", total, [...sources].map(function (s) { return { name: s[0], count: s[1], dim: s[0] === sourceName("") }; }));
-    drawList("statsCountries", total, countries.map(function (c) { const known = c.name && c.name !== "(unknown)"; return { name: known ? c.name : "Not known", count: c.count, dim: !known }; }));
-    const devices = { Phone: 0, Tablet: 0, Computer: 0, "Not known": 0 };
-    sizes.forEach(function (s) { devices[{ phone: "Phone", largephone: "Phone", tablet: "Tablet", desktop: "Computer", desktophd: "Computer" }[s.id] || "Not known"] += s.count; });
-    drawList("statsDevices", total, Object.keys(devices).map(function (name) { return { name: name, count: devices[name], dim: name === "Not known" }; }).filter(function (d) { return d.count; }));
+    drawList("statsCountries", total, countries.map(function (c) { const known = c.name && c.name !== "(unknown)"; return { name: known ? c.name : "Unknown", count: c.count, dim: !known }; }));
+    const devices = { Phone: 0, Tablet: 0, Computer: 0, Unknown: 0 };
+    sizes.forEach(function (s) { devices[{ phone: "Phone", largephone: "Phone", tablet: "Tablet", desktop: "Computer", desktophd: "Computer" }[s.id] || "Unknown"] += s.count; });
+    drawList("statsDevices", total, Object.keys(devices).map(function (name) { return { name: name, count: devices[name], dim: name === "Unknown" }; }).filter(function (d) { return d.count; }));
+    drawTimes(now, total);
 }
-// The length of each bar is its share of all visits. What isn't known is grey.
-function drawList(id, total, rows) {
-    rows.sort(function (a, b) { return b.count - a.count; });
+// The length of each bar is its share of `total`. What isn't known is grey.
+function drawList(id, total, rows, inOrder) {
+    if (!inOrder) rows.sort(function (a, b) { return b.count - a.count; });
     const items = rows.map(function (r, i) {
-        const li = document.createElement("li"), name = document.createElement("span"), share = document.createElement("span"), count = document.createElement("b"), bar = document.createElement("i");
-        const part = Math.min(100, r.count / total * 100);
-        name.textContent = r.name;
-        share.textContent = part < 1 ? "under 1%" : Math.round(part) + "%";
-        count.textContent = number(r.count);
-        bar.style.width = part + "%";
-        if (r.dim) li.className = "dim";
-        li.hidden = i > 4;
-        li.append(bar, name, share, count);
+        const li = el("li", undefined, r.dim ? "dim" : ""), name = el(r.press ? "button" : "span", r.name, "what");
+        const part = Math.min(100, r.count / total * 100), bar = el("i");
+        if (r.press) { name.title = "Show only this page"; name.onclick = r.press; }
+        bar.style.setProperty("--part", part + "%");
+        li.hidden = !inOrder && i > 5;
+        li.append(name, el("span", !r.count ? "" : part < 1 ? "under 1%" : Math.round(part) + "%", "share"), el("b", number(r.count)), bar);
+        if (r.more) li.append(el("small", r.more));
         return li;
     });
     $(id).replaceChildren(...items);
-    if (items.length > 5) {
-        const li = document.createElement("li"), more = document.createElement("button");
-        more.className = "link";
-        more.textContent = "Show " + (items.length - 5) + " more";
+    if (!inOrder && items.length > 6) {
+        const li = el("li", undefined, "rest"), more = el("button", "Show " + (items.length - 6) + " more", "link");
         more.onclick = function () { items.forEach(function (one) { one.hidden = false; }); li.remove(); };
         li.append(more);
         $(id).append(li);
     }
     $(id).parentElement.hidden = !rows.length;
+}
+
+// Days of the week by three-hour blocks. Darker is busier.
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const SHADES = ["#f3edea", "#f1d9de", "#dfa9b6", "#a84862", "#8a1f3d"];
+function drawTimes(now, total) {
+    const hour = function (h) { return (h % 12 || 12) + (h % 24 < 12 ? " am" : " pm"); };
+    const week = DAYS.map(function () { return [0, 0, 0, 0, 0, 0, 0, 0]; });
+    now.forEach(function (d) { const day = (new Date(d.day + "T00:00").getDay() + 6) % 7; d.hourly.forEach(function (n, h) { week[day][Math.floor(h / 3)] += n; }); });
+    const most = Math.max(...week.flat()), day = week.findIndex(function (w) { return w.includes(most); }), block = week[day].indexOf(most);
+    $("statsBusy").textContent = total < 30 ? "Too few visits to show a pattern yet." : "Busiest on " + DAYS[day] + "s, " + hour(block * 3) + " to " + hour(block * 3 + 3) + ".";
+    const head = el("tr");
+    head.append(el("td"), ...week[0].map(function (n, i) { const th = el("th", hour(i * 3)); th.scope = "col"; return th; }));
+    $("statsTimes").replaceChildren(head, ...week.map(function (w, i) {
+        const tr = el("tr"), th = el("th", DAYS[i].slice(0, 3));
+        th.scope = "row";
+        tr.append(th, ...w.map(function (n) {
+            const td = el("td", n ? number(n) : ""), shade = n ? Math.max(1, Math.ceil(n / most * 4)) : 0;
+            td.style.background = SHADES[shade];
+            if (shade > 2) td.style.color = "#fff";
+            return td;
+        }));
+        return tr;
+    }));
 }
 
 /* ---------- The chart ---------- */
@@ -268,6 +355,8 @@ $("statsRange").addEventListener("click", function (e) {
     showStats();
 });
 
+$("statsAll").addEventListener("click", function () { statsPage = null; showStats(); });
+
 /* ---------- Setting up ---------- */
 // Takes the account's name, or any address copied from GoatCounter
 const siteName = function (text) {
@@ -285,7 +374,7 @@ $("statsForm").addEventListener("submit", function (e) {
     if (!site) return toast("That isn't a GoatCounter address. It looks like akiduggar.goatcounter.com.", true);
     if (!/^[\w-]{20,}$/.test(key)) return toast("That doesn't look like the whole key. Copy it again from GoatCounter's API page.", true);
     working(e.target.querySelector("button"), "Checking…", async function () {
-        await statsApi("stats/total", {}, site, key);
+        await statsApi("stats/total", {}, { site: site, key: key });
         const first = settings.data.stats !== site;
         if (first) await saveSettings({ stats: site });
         statsKey = key;
