@@ -97,7 +97,7 @@ async function load() {
     settings = results[1] ? { data: JSON.parse(results[1]), sha: settingsSha } : null;
 }
 // One commit for the post and its photos together, so the site never shows half a change.
-// `expected` is [path, version we opened]: if it changed elsewhere since, stop rather than overwrite.
+// `expected` is [path, version we opened], or a list of them: if one changed elsewhere since, stop rather than overwrite.
 async function save(message, files, expected) {
     const entries = [];
     for (const f of files) {
@@ -109,9 +109,10 @@ async function save(message, files, expected) {
     }
     for (let attempt = 0; ; attempt++) {
         const now = await readTree();
-        if ((now.files.get(expected[0]) || null) !== expected[1]) {
-            const error = new Error(expected[1] ? "This was changed somewhere else since you opened it. Reload the page to get the newest version." : "A post with this title and date already exists. Change the title.");
-            error.stale = !!expected[1];
+        const wrong = (Array.isArray(expected[0]) ? expected : [expected]).find(function (e) { return (now.files.get(e[0]) || null) !== e[1]; });
+        if (wrong) {
+            const error = new Error(wrong[1] ? "This was changed somewhere else since you opened it. Reload the page to get the newest version." : "A post with this title and date already exists. Change the title.");
+            error.stale = !!wrong[1];
             throw error;
         }
         const tree = await api("/git/trees", "POST", { base_tree: now.tree, tree: entries });
@@ -128,7 +129,7 @@ async function save(message, files, expected) {
 /* ---------- Post files ---------- */
 function parsePost(path, sha, text) {
     const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
-    const post = { id: path, path: path, sha: sha, slug: path.slice(18, -5), title: "", kind: "Essay", date: path.slice(7, 17), published: true, summary: "", cover: "", cover_alt: "", body: "" };
+    const post = { id: path, path: path, sha: sha, slug: path.slice(18, -5), title: "", kind: "Essay", date: path.slice(7, 17), published: true, publish_at: "", summary: "", cover: "", cover_alt: "", body: "" };
     if (!match) { post.body = text; return post; }
     for (const line of match[1].split(/\r?\n/)) {
         const cut = line.indexOf(":");
@@ -137,7 +138,7 @@ function parsePost(path, sha, text) {
         if (value[0] === '"') { try { value = JSON.parse(value); } catch (err) { /* keep the text as it is */ } }
         if (key === "published") post.published = value !== "false";
         else if (key === "date") post.date = value.slice(0, 10);
-        else if (["title", "kind", "summary", "cover", "cover_alt", "updated"].includes(key)) post[key] = value;
+        else if (["title", "kind", "summary", "cover", "cover_alt", "updated", "publish_at"].includes(key)) post[key] = value;
     }
     post.body = match[2].trim().replace(/&#123;/g, "{");
     return post;
@@ -145,6 +146,8 @@ function parsePost(path, sha, text) {
 function writePost(post, version) {
     const q = JSON.stringify;
     return ["---", "title: " + q(post.title), "kind: " + q(post.kind), "date: " + post.date, "published: " + post.published,
+        // The website's own job looks for this line, publishes the post at that time and removes the line
+        ...(post.publish_at ? ["publish_at: " + q(post.publish_at)] : []),
         "summary: " + q(post.summary), "cover: " + q(post.cover), "cover_alt: " + q(post.cover_alt), "updated: " + q(version), "---",
         post.body.replace(/\{(?=[{%])/g, "&#123;"), ""].join("\n");
 }
@@ -156,6 +159,9 @@ const forEditor = function (src) { return src.startsWith("/img/") ? RAW + src : 
 const forFile = function (src) { return src.startsWith(RAW + "/img/") ? src.slice(RAW.length) : /^(\/img\/|data:image\/(webp|jpeg|png);)/.test(src) ? src : ""; };
 const editorHtml = function (html) { return cleanHtml(html, function (src) { return forEditor(forFile(src)); }); };
 const today = function () { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const localTime = function (at) { const d = new Date(at); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+const niceTime = function (at) { return new Date(at).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }); };
+const stateOf = function (post) { return post.published ? "Live" : !post.publish_at ? "Hidden" : new Date(post.publish_at) > new Date() ? "Scheduled for " + niceTime(post.publish_at) : "Going live in a few minutes"; };
 const niceDate = function (date) { return date ? new Date(date + "T00:00").toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : ""; };
 
 /* ---------- Small helpers ---------- */
@@ -292,7 +298,7 @@ async function showPosts() {
         const state = document.createElement("span");
         const onSite = row.draft ? row.live : row.post;
         state.className = "state" + (onSite && onSite.published ? " live" : "");
-        state.textContent = !onSite ? "Draft on this device" : (onSite.published ? "Live" : "Hidden") + (row.draft ? ", with changes not published" : "");
+        state.textContent = !onSite ? "Draft on this device" : stateOf(onSite) + (row.draft ? ", with changes not published" : "");
         a.append(title, meta, state);
         li.append(a);
         return li;
@@ -307,7 +313,7 @@ async function showPosts() {
 $("newPost").addEventListener("click", function () { location.hash = "edit/new-" + Date.now().toString(36); });
 
 /* ---------- A post that changed somewhere else while a draft of it was kept here ---------- */
-const PARTS = { title: "title", summary: "summary", kind: "type", date: "date", cover: "cover photo", body: "text" };
+const PARTS = { title: "title", summary: "summary", kind: "category", date: "date", cover: "cover photo", body: "text" };
 const partOf = function (post, part) {
     if (part === "body") return cleanHtml(editorHtml(post.body), forFile);
     if (part === "cover") return post.cover + "\n" + (post.cover ? post.cover_alt : "");
@@ -318,11 +324,11 @@ const listed = function (parts) { return parts.map(function (p) { return PARTS[p
 // Compares the draft with the version it started from. What Akhil didn't touch comes from the newer version,
 // what they did touch stays theirs, and what changed on both sides is a clash they decide on.
 async function catchUp(kept, live) {
-    if (!live) return { post: Object.assign({}, kept, { path: "", sha: "", slug: "", published: false, clash: [] }), text: "This post was deleted somewhere else. Your copy is safe here. Press Publish to put it back on your site." };
+    if (!live) return { post: Object.assign({}, kept, { path: "", sha: "", slug: "", published: false, publish_at: "", clash: [] }), text: "This post was deleted somewhere else. Your copy is safe here. Press Publish to put it back on your site." };
     let base = null;
     try { base = parsePost(kept.path, kept.sha, decode((await api("/git/blobs/" + kept.sha)).content)); }
     catch (err) { if (err.status !== 404) throw err; }   // 404: the old version is gone, so every difference is a clash
-    const post = Object.assign({}, kept, { path: live.path, sha: live.sha, slug: live.slug, published: live.published, clash: [] });
+    const post = Object.assign({}, kept, { path: live.path, sha: live.sha, slug: live.slug, published: live.published, publish_at: live.publish_at, clash: [] });
     const fresh = [];
     let mine = false;
     for (const part in PARTS) {
@@ -378,7 +384,7 @@ async function openPost(id) {
             kept = null;
         } else if (caught) kept = caught.post;
     }
-    const post = kept || live || { title: "", kind: "Essay", date: today(), published: false, summary: "", cover: "", cover_alt: "", body: "" };
+    const post = kept || live || { title: "", kind: categories()[0], date: today(), published: false, publish_at: "", summary: "", cover: "", cover_alt: "", body: "" };
     current = Object.assign({}, post, { id: id, live: live || null, dirty: false, changed: !!kept });
     fill(post);
     showNews(!caught ? "" : caught.post ? caught.text : "This post was changed somewhere else. The newest version is open now.");
@@ -389,7 +395,7 @@ function fill(post) {
     ["cover", "cover_alt", "clash"].forEach(function (key) { current[key] = post[key]; });
     $("title").value = post.title;
     $("summary").value = post.summary;
-    $("kind").value = post.kind;
+    showKinds(post.kind);
     $("date").value = post.date;
     $("body").innerHTML = editorHtml(post.body);
     showCover();
@@ -398,16 +404,22 @@ function fill(post) {
 }
 function refreshBar() {
     const live = current.live;
-    $("editState").textContent = (!live ? "Draft" : live.published ? "Live" : "Hidden") + (current.changed ? ", changes saved on this device only" : "");
-    $("publishBtn").textContent = live && live.published ? "Update" : "Publish";
-    $("publishBtn").disabled = !!(live && live.published && !current.changed);
-    $("hideBtn").hidden = !(live && live.published);
+    $("editState").textContent = (!live ? "Draft" : stateOf(live)) + (current.changed ? ", changes saved on this device only" : "");
+    const planned = !!(live && !live.published && live.publish_at);
+    const out = !!(live && live.published);
+    $("publishBtn").textContent = out || planned ? "Update" : "Publish";
+    $("publishBtn").disabled = (out || planned) && !current.changed;
+    $("hideBtn").hidden = !out && !planned;
+    $("hideBtn").textContent = planned ? "Cancel schedule" : "Hide from site";
+    $("nowBtn").hidden = !planned;
+    $("timeBtn").hidden = out;
+    $("timeBtn").textContent = planned ? "Change time" : "Schedule";
     $("discardBtn").hidden = !(live && current.changed);
     $("deleteBtn").hidden = !live && !current.changed;
 }
 function collect() {
     return {
-        id: current.id, path: current.path, sha: current.sha, slug: current.slug, published: current.published,
+        id: current.id, path: current.path, sha: current.sha, slug: current.slug, published: current.published, publish_at: current.publish_at || "",
         title: $("title").value.replace(/\s+/g, " ").trim(), summary: $("summary").value.replace(/\s+/g, " ").trim(),
         kind: $("kind").value, date: $("date").value || today(), cover: current.cover, cover_alt: current.cover_alt, clash: current.clash || [],
         body: cleanHtml($("body").innerHTML, forFile)
@@ -542,13 +554,18 @@ function showCover() {
 }
 
 /* ---------- Publish, hide, delete ---------- */
-async function send(published) {
+async function send(published, at) {
     const post = collect();
     if (!post.title) { $("title").focus(); throw new Error("Give the post a title first."); }
     if (!post.body) { $("body").focus(); throw new Error("Write something in the post first."); }
     if (!settings) await load();
     if (!settings) throw new Error("Your website can't show posts yet. Ask Claude to publish the website side first. Your draft is safe on this device.");
     post.published = published;
+    // A scheduled post carries the day it goes live
+    if (at) post.date = localTime(at).slice(0, 10);
+    else if (published && post.publish_at && post.date > today()) post.date = today();
+    const was = post.publish_at;
+    post.publish_at = at || "";
     const isNew = !post.path;
     if (isNew) {
         post.slug = slugify(post.title);
@@ -569,9 +586,9 @@ async function send(published) {
     post.cover = upload(post.cover);
     post.body = cleanHtml(post.body, upload);
     files.push({ path: post.path, text: writePost(post, version) });
-    const verb = published ? (isNew || !current.live.published ? "Publish" : "Update") : "Hide";
+    const verb = at ? (was === at ? "Update scheduled" : "Schedule") : published ? (isNew || !current.live.published ? "Publish" : "Update") : was ? "Unschedule" : "Hide";
     try { await save(verb + " post: " + post.title, files, [post.path, post.sha || null]); }
-    catch (err) { throw err.stale ? await bringIn(published ? "published" : "hidden") : err; }
+    catch (err) { throw err.stale ? await bringIn(at ? "saved" : published ? "published" : "hidden") : err; }
     // From here the change is on GitHub
     const oldId = current.id;
     current.dirty = false;
@@ -587,11 +604,37 @@ const settled = async function () {
 };
 $("publishBtn").addEventListener("click", async function () {
     if (busy || !await settled()) return;
-    working(this, "Publishing…", async function () {
+    const live = current.live;
+    if (live && !live.published && live.publish_at) return schedule(this, live.publish_at);
+    publish(this);
+});
+function publish(button) {
+    working(button, "Publishing…", async function () {
         const sent = await send(true);
         toast("Published. It will be on your site in a minute or two.");
         waitUntilLive(sent);
     });
+}
+function schedule(button, at) {
+    working(button, "Saving…", async function () { await send(false, at); toast("Saved. It goes live on " + niceTime(at) + "."); });
+}
+$("nowBtn").addEventListener("click", async function () { if (!busy && await settled()) publish(this); });
+$("timeBtn").addEventListener("click", async function () {
+    if (busy || !await settled()) return;
+    const box = $("when"), field = $("whenAt"), soon = Date.now() + 5 * 60000;
+    const planned = current.publish_at && new Date(current.publish_at) > new Date(soon);
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setHours(9, 0, 0, 0);
+    field.min = localTime(soon);
+    field.value = localTime(planned ? current.publish_at : tomorrow);
+    box.returnValue = "no";
+    box.showModal();
+    await new Promise(function (ok) { box.addEventListener("close", ok, { once: true }); });
+    if (box.returnValue !== "yes") return;
+    const at = new Date(field.value);
+    if (!(at > new Date())) return toast("That time has already passed. Choose a later one, or press Publish.", true);
+    schedule(this, at.toISOString());
 });
 async function waitUntilLive(sent) {
     for (let i = 0; i < 18; i++) {
@@ -605,7 +648,8 @@ async function waitUntilLive(sent) {
 }
 $("hideBtn").addEventListener("click", async function () {
     if (busy || !await settled()) return;
-    working(this, "Hiding…", async function () { await send(false); toast("Hidden. It will leave your site in a minute or two."); });
+    const planned = !current.live.published;
+    working(this, planned ? "Cancelling…" : "Hiding…", async function () { await send(false); toast(planned ? "Schedule cancelled. The post stays hidden until you publish it." : "Hidden. It will leave your site in a minute or two."); });
 });
 $("discardBtn").addEventListener("click", async function () {
     if (!await ask("Go back to the version on GitHub? Your changes will be lost.", "Undo my changes")) return;
@@ -634,6 +678,97 @@ $("deleteBtn").addEventListener("click", async function () {
         toast(live ? "Deleted. It will leave your site in a minute or two." : "Draft deleted.");
     });
 });
+
+/* ---------- Categories, kept with the website's settings ---------- */
+const categories = function () {
+    const list = settings && settings.data.categories;
+    return Array.isArray(list) && list.length ? list : ["Essay", "Monthly reflection", "Event"];
+};
+function showKinds(chosen) {
+    const list = categories();
+    $("kind").replaceChildren(...(list.includes(chosen) ? list : list.concat(chosen)).map(function (k) { return new Option(k, k); }));
+    $("kind").value = chosen;
+}
+function categoryRow(name) {
+    const li = document.createElement("li");
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = name;
+    input.dataset.was = name;
+    input.maxLength = 40;
+    input.required = true;
+    input.setAttribute("aria-label", name ? "Category " + name : "New category");
+    li.append(input);
+    const used = name ? posts.filter(function (p) { return p.kind === name; }).length : 0;
+    if (used) {
+        const note = document.createElement("p");
+        note.className = "hint";
+        note.textContent = "Used by " + used + (used === 1 ? " post" : " posts") + ", so it can be renamed but not removed.";
+        li.append(note);
+    } else {
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "link";
+        remove.textContent = "Remove";
+        remove.setAttribute("aria-label", "Remove " + (name || "this category"));
+        remove.onclick = function () { li.remove(); };
+        li.append(remove);
+    }
+    return li;
+}
+$("addCat").addEventListener("click", function () {
+    const row = categoryRow("");
+    $("catList").append(row);
+    row.querySelector("input").focus();
+});
+async function editCategories() {
+    if (busy) return;
+    if (!settings) return toast("Your website isn't ready for the dashboard yet.", true);
+    const box = $("cats");
+    const all = [...new Set(categories().concat(posts.map(function (p) { return p.kind; })))];
+    $("catList").replaceChildren(...all.map(categoryRow));
+    box.returnValue = "no";
+    box.showModal();
+    await new Promise(function (ok) { box.addEventListener("close", ok, { once: true }); });
+    if (box.returnValue !== "yes") return;
+    const list = [], renamed = new Map();
+    $("catList").querySelectorAll("input").forEach(function (input) {
+        let name = input.value.replace(/\s+/g, " ").trim();
+        if (!name) return;
+        // "event" and "Event" are the same category
+        name = list.find(function (k) { return k.toLowerCase() === name.toLowerCase(); }) || name;
+        if (!list.includes(name)) list.push(name);
+        if (input.dataset.was && input.dataset.was !== name) renamed.set(input.dataset.was, name);
+    });
+    if (!list.length) return toast("Keep at least one category.", true);
+    await working(this, "Saving…", async function () {
+        const open = current && current.id;
+        if (current && current.dirty) await keepDraft();
+        const chosen = open && $("kind").value;
+        const moved = posts.filter(function (p) { return renamed.has(p.kind); });
+        const files = moved.map(function (p) { return { path: p.path, text: writePost(Object.assign({}, p, { kind: renamed.get(p.kind) }), p.updated || "") }; });
+        files.push({ path: "_data/settings.json", text: JSON.stringify(Object.assign({}, settings.data, { categories: list }), null, 2) + "\n" });
+        try { await save("Update categories", files, moved.map(function (p) { return [p.path, p.sha]; }).concat([["_data/settings.json", settings.sha]])); }
+        catch (err) {
+            if (!err.stale) throw err;
+            await load();
+            throw new Error("Something on your site changed since you opened this page, so the categories weren't saved. Try again now.");
+        }
+        for (const d of await allDrafts()) if (renamed.has(d.kind)) await putDraft(Object.assign(d, { kind: renamed.get(d.kind) }));
+        await load();
+        if (open && current && current.id === open) {
+            const live = posts.find(function (p) { return p.id === open; }) || null;
+            // Typing stays as it is. Only the category and the version it is based on move on
+            if (live && current.live && live.sha !== current.live.sha) { current.sha = live.sha; current.live = live; }
+            showKinds(renamed.get(chosen) || (list.includes(chosen) ? chosen : list[0]));
+            if (current.changed) await putDraft(collect());
+            refreshBar();
+        }
+        toast("Categories saved.");
+    });
+}
+$("editCats").addEventListener("click", editCategories);
+$("editCats2").addEventListener("click", editCategories);
 
 /* ---------- Settings ---------- */
 function showSettings() {

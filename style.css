@@ -48,6 +48,7 @@ form>.btn{margin-top:1.25rem}
 
 .editbar{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1.25rem;padding:.6rem 0;margin-top:-1.5rem;background:#fff;border-bottom:1px solid var(--line)}
 .grow{flex:1}
+@media(min-width:700px){#publishBtn{margin-left:auto}}
 .news{max-width:41rem;margin:1.25rem auto 0;padding:.9rem 1.1rem;background:#f7eef0;border-left:3px solid var(--accent);border-radius:0 5px 5px 0}
 .paper{max-width:41rem;margin:1.5rem auto 0}
 .details{display:flex;gap:1rem}.details>div{flex:1}.details label{margin-top:0}
@@ -137,6 +138,11 @@ form>.btn{margin-top:1.25rem}
 #toast.show{transform:translate(-50%,0);visibility:visible;transition-delay:0s}
 #toast.bad{background:#a3281e}#toast a{color:#ffe08a}
 dialog{margin:auto;max-width:26rem;width:calc(100vw - 2.5rem);padding:1.5rem;border:0;border-radius:8px;box-shadow:0 20px 60px #260a1859}
+dialog h2{font-size:1.5rem}
+#catList{list-style:none;margin-top:1rem}
+#catList li{display:grid;grid-template-columns:1fr auto;gap:0 1rem;align-items:center;margin-bottom:.5rem}
+#catList input{margin:0}#catList .hint{grid-column:1/-1;margin:.15rem 0 0}
+.details .link{padding:.5rem 0}
 dialog::backdrop{background:#260a1873}
 @media(max-width:700px){.dates .extra{visibility:hidden}.bars span{padding:0 min(1px,12%)}.editbar{position:static}.grow{display:none}.tools{top:0}.list a{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){#toast,#statsBody{transition:none}.bars i,.counts i{animation:none}}
