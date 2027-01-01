@@ -7,13 +7,15 @@
 <meta name="referrer" content="no-referrer"/>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://raw.githubusercontent.com/akizel/my-website/ https://akiduggar.com; connect-src https://api.github.com/repos/akizel/my-website https://api.github.com/repos/akizel/my-website/ https://akiduggar.com https://api.brevo.com https://*.sibforms.com https://script.google.com https://script.googleusercontent.com https://*.goatcounter.com; form-action 'none'; base-uri 'none'"/>
 <title>Dashboard | Akhil Jain</title>
-<link rel="stylesheet" href="style.css?v=9"/>
+<link rel="icon" href="https://akiduggar.com/favicon.svg" type="image/svg+xml"/>
+<link rel="stylesheet" href="style.css?v=10"/>
 </head>
 <body>
 
 <header class="top" id="top" hidden>
-  <a class="name" href="#posts">Akhil Jain</a>
-  <nav aria-label="Dashboard">
+  <a class="name" href="#posts"><svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 10.72L62.07 5.8L72.63 17.23L82.1 19.19L85.06 31.97L91.37 41.2L88.41 49.87L91.45 59.93L84.19 66.2L83.26 74.69L73.77 75.83L71.52 85.44L61.79 84.47L51.59 89.89L40.45 86.56L31.79 84.35L27.98 77.56L18.92 71.82L17.88 63.68L12.84 54.46L16.7 42.53L15.44 35.1L21.56 28.88L27.85 20.54L36.79 17.75L42.71 14.8L52.59 18.65L63.09 17.65L72.14 24.77L78.65 30.83L79.64 42.34Q81.41 46.43 83.04 50.57Q81.57 54.19 79.97 57.76Q78.81 62.52 77.43 67.22Q73.63 69.19 69.76 70.99Q67.04 74.42 64.15 77.71Q59.54 78.12 54.92 78.26Q51.79 79.22 48.62 80.04Q44.19 78.48 39.88 76.6Q35.8 75.28 31.82 73.67Q29.12 69.58 26.81 65.26Q24.34 61.26 22.28 57.04Q22.64 54.32 23.17 51.64Q22.9 48.04 22.96 44.43Q25.04 40.92 27.48 37.66Q29.06 33.97 31.06 30.48Q33.83 28.77 36.77 27.35Q39.1 26.09 41.53 25.04Q45.58 24.48 49.68 24.51Q53.55 24.85 57.33 25.78Q59.58 27.11 61.68 28.69Q64.56 30.33 67.18 32.39Q69.07 35.42 70.43 38.73Q71.75 40.72 72.82 42.86Q73.06 45.6 72.9 48.34Q73.02 50.5 72.87 52.66Q72.37 54.72 71.62 56.69Q70.81 59.04 69.65 61.24Q68.14 62.85 66.42 64.22Q64.88 66.04 63.07 67.58Q59.92 69.27 56.45 70.11Q54.1 70.75 51.68 70.95Q48.82 70.83 46.07 70.06Q43.16 69.28 40.55 67.8C37.56 65.93 35.14 63.29 33.57 60.28C31.99 57.28 31.26 53.92 31.4 50.66C31.54 47.41 32.55 44.26 34.24 41.63C35.93 39 38.28 36.89 40.94 35.53C43.61 34.16 46.57 33.55 49.42 33.71C52.27 33.86 55.01 34.78 57.28 36.28C59.56 37.78 61.36 39.85 62.51 42.17C63.66 44.49 64.15 47.05 63.98 49.5C63.81 51.95 62.98 54.28 61.68 56.2C60.37 58.12 58.58 59.62 56.6 60.55C54.63 61.49 52.46 61.85 50.42 61.67C48.37 61.49 46.45 60.75 44.89 59.63C43.33 58.51 42.13 57.01 41.41 55.38C40.69 53.74 40.44 51.98 40.64 50.33C40.84 48.69 41.48 47.17 42.41 45.97C43.34 44.77 44.56 43.87 45.85 43.37C47.14 42.86 48.51 42.74 49.75 42.95C49.83 42.97 49.92 42.98 50 43"/></svg>Akhil Jain</a>
+  <button class="hamburger" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span><span></span></button>
+  <nav id="menu" aria-label="Dashboard">
     <a href="#posts">Posts</a>
     <a href="#messages">Messages<span id="inboxCount"></span></a>
     <a href="#newsletter">Newsletter</a>
@@ -25,6 +27,7 @@
 
 <main>
 <noscript>This dashboard needs JavaScript.</noscript>
+<p id="opening" class="opening">Opening your dashboard…</p>
 
 <section id="v-connect" class="narrow" hidden>
   <h1>Sign in to your dashboard</h1>
@@ -275,6 +278,16 @@
 </section>
 </main>
 
+<footer>
+  <svg class="ridge" viewBox="0 0 1440 160" preserveAspectRatio="none" aria-hidden="true"><path fill="#f0b9a4" d="M0 96 130 40 240 88 392 16 520 84 640 52 790 104 960 28 1090 86 1230 34 1440 92V161H0Z"/><path fill="#260a18" d="M0 128 160 86 310 126 470 74 640 130 830 92 1000 132 1180 78 1320 118 1440 98V161H0Z"/></svg>
+  <p>© <span id="year">2027</span> Akhil Jain, Gurugram, India</p>
+  <div class="footer-icons">
+    <a href="https://instagram.com/akiduggar" target="_blank" rel="noopener" aria-label="Instagram"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg></a>
+    <a href="https://linkedin.com/in/akhilduggarjain" target="_blank" rel="noopener" aria-label="LinkedIn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg></a>
+    <a href="https://x.com/akiduggar" target="_blank" rel="noopener" aria-label="X"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
+  </div>
+</footer>
+
 <p id="toast" role="status"></p>
 
 <dialog id="ask"><form method="dialog">
@@ -300,7 +313,7 @@
 </form></dialog>
 
 <script src="clean.js?v=2"></script>
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 <script src="newsletter.js?v=4"></script>
 <script src="inbox.js?v=2"></script>
 <script src="stats.js?v=2"></script>

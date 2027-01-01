@@ -2,8 +2,11 @@
 @font-face{font-family:Figtree;font-weight:600;font-display:swap;src:url(fonts/figtree-600.woff2) format("woff2")}
 @font-face{font-family:"Source Serif 4";font-weight:400;font-display:swap;src:url(fonts/source-serif-400.woff2) format("woff2")}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-:root{--sans:Figtree,system-ui,sans-serif;--serif:"Source Serif 4",Georgia,serif;--ink:#1f1a1c;--ink-mid:#5b5355;--accent:#8a1f3d;--line:#e4dedb;--field:#8f8587;--studio:#bcb6b1}
-body{font:400 1.0625rem/1.55 var(--sans);color:var(--ink);background:#fff;-webkit-text-size-adjust:100%}
+:root{--sans:Figtree,system-ui,sans-serif;--serif:"Source Serif 4",Georgia,serif;--ink:#1f1a1c;--ink-mid:#5b5355;--accent:#8a1f3d;--line:#e4dedb;--field:#8f8587;--studio:#bcb6b1;--night:#260a18;--ease:cubic-bezier(.22,1,.36,1);--gutter:max(1.5rem,calc((100vw - 1180px)/2))}
+html{overscroll-behavior-y:none}
+body{font:400 1.0625rem/1.55 var(--sans);color:var(--ink);background:#fff;-webkit-text-size-adjust:100%;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;overflow-x:clip;-webkit-font-smoothing:antialiased}
+svg{display:block}
+.opening{padding:clamp(2rem,5vw,3.5rem) var(--gutter);color:var(--ink-mid)}
 [hidden]{display:none!important}
 a{color:var(--accent)}
 h1,h2,h3{font-family:var(--serif);font-weight:400;line-height:1.15;letter-spacing:-.018em;text-wrap:balance}
@@ -11,20 +14,25 @@ h1{font-size:clamp(2.1rem,5vw,3rem)}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:4px}
 .busy{cursor:progress}.busy button{pointer-events:none}
 
-.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 2rem;padding:.6rem max(1.25rem,calc((100vw - 960px)/2));background:var(--studio)}
-.name{font:400 1.4rem/1 var(--serif);color:inherit;text-decoration:none;padding:.6rem 0}
-.top nav{display:flex;flex-wrap:wrap;gap:0 1.5rem}
-.top nav a{color:inherit;text-decoration:none;padding:.6rem 0;background:linear-gradient(90deg,currentColor 65%,#0000 0) 0 85%/9px 0 repeat-x}
+.top{position:relative;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:0 2rem;min-height:4.75rem;padding:0 var(--gutter);background:var(--studio)}
+.name{display:flex;align-items:center;gap:.65rem;font:400 1.5rem/1 var(--serif);letter-spacing:-.015em;color:inherit;text-decoration:none}
+.logo{flex:none;width:2.5rem;height:2.5rem}
+.logo path{fill:none;stroke:var(--accent);stroke-width:3.3;stroke-linecap:round;stroke-linejoin:round}
+.top nav{display:flex;gap:0 1.5rem}
+.hamburger{display:none;position:relative;width:44px;height:44px;margin-right:-11px;border:0;background:none;color:inherit;cursor:pointer}
+.hamburger span{display:block;width:22px;height:2px;margin:6px auto;background:currentColor;transition:transform .35s var(--ease)}
+.top nav a{white-space:nowrap;color:inherit;text-decoration:none;padding:.6rem 0;background:linear-gradient(90deg,currentColor 65%,#0000 0) 0 85%/9px 0 repeat-x}
 .top nav a[aria-current],.top nav a:hover{background-size:9px 2px}
 
-main>section{max-width:calc(960px + 2.5rem);margin:auto;padding:clamp(2rem,5vw,3.5rem) 1.25rem 6rem}
-main>.narrow{max-width:calc(40rem + 2.5rem)}
+main>section{padding:clamp(2rem,5vw,3.5rem) var(--gutter) 2rem}
+.narrow>*{max-width:40rem}
 .narrow h2{font-size:1.7rem;margin:3rem 0 .75rem}
 .narrow h1+p{margin-top:1rem}
 .narrow ol{margin:1.5rem 0 1.5rem 1.3rem}.narrow ol li{margin-bottom:.6rem;padding-left:.3rem}
 .head{display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between;align-items:center;margin-bottom:1.75rem}
 .row{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1rem}
 .hint{font-size:.95rem;color:var(--ink-mid);margin-top:.5rem}
+.narrow p+.btn,#joinCheck{margin-top:1rem}
 
 label{display:block;font-weight:600;margin-top:1.25rem}
 input:not([type=checkbox]),select,textarea{display:block;width:100%;font:400 1.0625rem/1.5 var(--sans);color:var(--ink);background:#fff;border:1.5px solid var(--field);border-radius:5px;padding:.65rem .85rem;margin-top:.3rem}
@@ -57,10 +65,10 @@ form>.btn{margin-top:1.25rem}
 #title{font:400 clamp(2.1rem,6vw,3.2rem)/1.12 var(--serif);letter-spacing:-.02em;margin-top:2rem}
 #summary{font-size:1.2rem;color:var(--ink-mid);margin:.75rem 0 .75rem}
 ::placeholder{color:#756b6e}
-#coverBox img{width:100%;max-height:24rem;object-fit:cover;border-radius:8px;margin-top:.5rem}
+#coverBox img{display:block;max-width:100%;max-height:24rem;border-radius:8px;margin-top:.5rem}
 #coverBox .row{margin-top:0}
-.tools{position:sticky;top:4.1rem;z-index:2;display:flex;flex-wrap:wrap;gap:0 .25rem;margin:1rem -.6rem 0;background:#fff;border-bottom:1px solid var(--line)}
-.tools button{font:400 1rem/1 var(--sans);color:var(--ink);background:none;border:0;border-radius:4px;padding:.75rem .6rem;cursor:pointer}
+.tools{position:sticky;top:4.1rem;z-index:2;display:flex;flex-wrap:wrap;margin:1rem -.35rem 0;background:#fff;border-bottom:1px solid var(--line)}
+.tools button{flex:none;font:400 1rem/1 var(--sans);color:var(--ink);background:none;border:0;border-radius:4px;padding:.75rem .35rem;cursor:pointer}
 .tools button:hover{background:#f3eeec}
 #body{min-height:22rem;padding:1.5rem 0;outline:0}
 #body:empty::before{content:attr(data-empty);color:#756b6e}
@@ -154,6 +162,15 @@ button.what{cursor:pointer;text-decoration:underline;text-decoration-color:var(-
 .times td{height:2.1rem;text-align:center;border-radius:3px;font-size:.9rem}
 .notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:1rem clamp(2rem,5vw,4rem);margin-top:3.5rem;padding-top:1.5rem;border-top:1px solid var(--line);font-size:.95rem;color:var(--ink-mid)}
 
+/* Footer: the same ridge, at night. A copy of _includes/footer.css and footer.html in my-website, so change both. */
+footer{position:relative;font:400 1.125rem/1.6 var(--sans);padding:2.5rem var(--gutter);background:var(--night);color:#f6e3ea;display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between;align-items:center}
+footer .ridge{position:absolute;left:0;bottom:calc(100% - 1px);width:100%;height:clamp(4rem,11vw,10rem)}
+/* each icon has a 44px area to press, pulled out so the drawings themselves line up with the page's edges */
+.footer-icons{display:flex;margin:0 -14px}
+.footer-icons a{display:grid;place-items:center;width:44px;height:44px;color:inherit}
+footer{margin-top:auto}
+main{padding-bottom:clamp(7rem,14vw,13rem)}   /* room for the ridge */
+
 #toast{position:fixed;z-index:9;left:50%;bottom:1.5rem;width:max-content;max-width:calc(100vw - 2.5rem);transform:translate(-50%,150%);visibility:hidden;padding:.9rem 1.25rem;border-radius:6px;background:#260a18;color:#fff;transition:transform .3s cubic-bezier(.22,1,.36,1),visibility 0s .3s}
 #toast.show{transform:translate(-50%,0);visibility:visible;transition-delay:0s}
 #toast.bad{background:#a3281e}#toast a{color:#ffe08a}
@@ -164,5 +181,15 @@ dialog h2{font-size:1.5rem}
 #catList input{margin:0}#catList .hint{grid-column:1/-1;margin:.15rem 0 0}
 .details .link{padding:.5rem 0}
 dialog::backdrop{background:#260a1873}
-@media(max-width:700px){.actions{grid-template-columns:repeat(2,minmax(0,1fr))}.parts{grid-template-columns:minmax(0,1fr)}.dates .extra{visibility:hidden}.bars span{padding:0 min(1px,12%)}.editbar{position:static}.grow{display:none}.tools{top:0}.list a{grid-template-columns:minmax(0,1fr)}}
-@media(prefers-reduced-motion:reduce){#toast,#statsTop,#statsParts{transition:none}.bars i,.counts i::before{animation:none}}
+@media(max-width:700px){.actions{grid-template-columns:repeat(2,minmax(0,1fr))}.parts{grid-template-columns:minmax(0,1fr)}.dates .extra{visibility:hidden}.bars span{padding:0 min(1px,12%)}.editbar{position:static}.grow{display:none}.tools{top:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tools::-webkit-scrollbar{display:none}.tools button{padding:.75rem .6rem}.list a{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:768px){
+  .hamburger{display:block}
+  .top nav{position:absolute;top:100%;left:0;right:0;display:block;padding:.5rem 1.5rem 2rem;background:var(--studio);opacity:0;visibility:hidden;transform:translateY(-10px);transition:opacity .25s,transform .4s var(--ease),visibility 0s .25s}
+  .top.open nav{opacity:1;visibility:visible;transform:none;transition-delay:0s}
+  .top nav a{display:table;padding:.55rem 0;font:400 1.6rem/1.3 var(--serif)}
+  .open .hamburger span:first-child{transform:translateY(4px) rotate(45deg)}
+  .open .hamburger span:last-child{transform:translateY(-4px) rotate(-45deg)}
+  /* new messages show on the closed menu too */
+  .top:not(.open):has(#inboxCount:not(:empty)) .hamburger::after{content:"";position:absolute;right:5px;top:8px;width:9px;height:9px;border-radius:50%;background:var(--accent)}
+}
+@media(prefers-reduced-motion:reduce){.hamburger span,.top nav{transition:none}#toast,#statsTop,#statsParts{transition:none}.bars i,.counts i::before{animation:none}}
