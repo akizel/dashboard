@@ -4,7 +4,7 @@
 let statsKey = localStorage.getItem("dash-stats") || sessionStorage.getItem("dash-stats") || "";
 let statsDays = 30;
 let statsAsked = 0;   // so a slow answer for one period can't replace a newer one
-let bars = [];        // what the chart shows: { label, count }
+let bars = [];        // what the chart shows: { label, short, count }
 
 function forgetStats() {
     localStorage.removeItem("dash-stats");
@@ -44,7 +44,7 @@ async function statsApi(path, query, site, key) {
 
 /* ---------- The page ---------- */
 async function showStats() {
-    const show = function (id) { ["statsWait", "statsSetup", "statsRead"].forEach(function (one) { $(one).hidden = one !== id; }); };
+    const show = function (id) { ["statsWait", "statsSetup", "statsRead"].forEach(function (one) { $(one).hidden = one !== id; }); $("statsRange").hidden = id !== "statsRead"; };
     if (!settings || !("stats" in settings.data)) { $("statsState").textContent = "Your website isn't ready for this yet."; return show("statsWait"); }
     const site = settings.data.stats;
     if (!site || !statsKey) {
@@ -84,7 +84,7 @@ async function showStats() {
     }
 }
 
-const PERIODS = { 7: "7 days", 30: "30 days", 90: "90 days", 365: "12 months" };
+const PERIODS = { 7: "7 days", 30: "30 days", 84: "12 weeks", 365: "12 months" };
 const number = function (n) { return n.toLocaleString("en-IN"); };
 const visits = function (n) { return number(n) + (n === 1 ? " visit" : " visits"); };
 const sum = function (list) { return list.reduce(function (n, one) { return n + one; }, 0); };
@@ -99,48 +99,95 @@ function sourceName(text) {
     return known ? known[1] : short;
 }
 
+// Compared with the period before, unless counting had only just begun then
+function compared(total, before, length) {
+    const earlier = sum(before.map(function (d) { return d.daily; }));
+    const began = before.findIndex(function (d) { return d.daily; });
+    if (!earlier || began > length / 4) return "";
+    const more = total - earlier, percent = Math.round(Math.abs(more) / earlier * 100);
+    const than = " the " + PERIODS[statsDays] + " before, which had " + number(earlier);
+    if (!more || (earlier >= 20 && percent < 3)) return "About the same as" + than;
+    return (more > 0 ? "▲ " : "▼ ") + (earlier < 20 ? number(Math.abs(more)) : percent + "%") + (more > 0 ? " more than" : " fewer than") + than;
+}
+// A month, a week or a day on the chart
+function group(now) {
+    const dated = function (day) { return new Date(day + "T00:00"); };
+    const say = function (date, parts) { return date.toLocaleDateString("en-IN", parts); };
+    const list = [];
+    now.forEach(function (d, i) {
+        const date = dated(d.day), last = list[list.length - 1];
+        if (statsDays === 365 ? last && date.getDate() > 1 : statsDays === 84 && i % 7) { last.count += d.daily; return; }
+        const short = { day: "numeric", month: "short" };
+        if (statsDays === 365) list.push({ label: say(date, { month: "long", year: "numeric" }), short: say(date, { month: "short" }), count: d.daily });
+        else if (statsDays === 84) list.push({ label: say(date, short) + " to " + say(dated(now[Math.min(i + 6, now.length - 1)].day), short), short: say(date, short), count: d.daily });
+        else list.push({ label: say(date, { weekday: "short", day: "numeric", month: "short" }), short: say(date, statsDays === 7 ? { weekday: "short" } : short), count: d.daily });
+    });
+    const end = list[list.length - 1];
+    if (statsDays === 365) end.label += " so far";
+    else if (statsDays !== 84) end.label = end.short = "Today";
+    return list;
+}
+
 function drawStats(length, days, pages, from, countries, sizes) {
-    const now = days.slice(-length), before = days.slice(0, -length);
-    const total = sum(now.map(function (d) { return d.daily; })), earlier = sum(before.map(function (d) { return d.daily; }));
+    const now = days.slice(-length), total = sum(now.map(function (d) { return d.daily; }));
     $("statsTotal").textContent = number(total);
     $("statsLabel").textContent = (total === 1 ? "visit" : "visits") + " in the last " + PERIODS[statsDays];
-    $("statsBefore").textContent = earlier ? number(earlier) + " in the " + PERIODS[statsDays] + " before that" : "";
+    $("statsBefore").textContent = compared(total, days.slice(0, -length), length);
     $("statsNone").hidden = total > 0;
-    $("statsParts").hidden = !total;
+    $("chartBox").hidden = $("statsParts").hidden = !total;
     if (!total) return;
 
-    bars = [];
-    now.forEach(function (d) {
-        const date = new Date(d.day + "T00:00");
-        const label = date.toLocaleDateString("en-IN", statsDays === 365 ? { month: "long", year: "numeric" } : { weekday: "short", day: "numeric", month: "long" });
-        const last = bars[bars.length - 1];
-        if (last && last.label === label) last.count += d.daily;   // a year is shown by month
-        else bars.push({ label: label, short: date.toLocaleDateString("en-IN", statsDays === 365 ? { month: "short", year: "numeric" } : { day: "numeric", month: "short" }), count: d.daily });
-    });
+    bars = group(now);
     drawChart();
+    const busiest = now.reduce(function (best, d) { return d.daily > best.daily ? d : best; });
+    const first = days.findIndex(function (d) { return d.daily; });   // days before counting began don't lower the average
+    const perDay = total / Math.min(now.length, days.length - first);
+    $("statsFacts").replaceChildren(...[
+        ["Today", visits(now[now.length - 1].daily)],
+        ["On an average day", perDay < 10 ? visits(Math.round(perDay * 10) / 10) : visits(Math.round(perDay))],
+        ["Busiest day", new Date(busiest.day + "T00:00").toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" }) + ", " + visits(busiest.daily)]
+    ].map(function (f) {
+        const box = document.createElement("div"), name = document.createElement("dt"), value = document.createElement("dd");
+        name.textContent = f[0]; value.textContent = f[1];
+        box.append(name, value);
+        return box;
+    }));
 
-    drawList("statsPages", pages.map(function (p) {
+    drawList("statsPages", total, pages.map(function (p) {
         return { name: p.path === "/" ? "Home page" : p.path.replace(/\/$/, "") === "/blog" ? "Blog" : (p.title || "").replace(/ \| Akhil Jain$/, "") || p.path, count: p.count };
     }));
     const sources = new Map();
     from.forEach(function (r) { const name = sourceName(r.name); sources.set(name, (sources.get(name) || 0) + r.count); });
-    drawList("statsFrom", [...sources].map(function (s) { return { name: s[0], count: s[1] }; }).sort(function (a, b) { return b.count - a.count; }));
-    drawList("statsCountries", countries.map(function (c) { return { name: c.name || "Not known", count: c.count }; }));
+    drawList("statsFrom", total, [...sources].map(function (s) { return { name: s[0], count: s[1], dim: s[0] === sourceName("") }; }));
+    drawList("statsCountries", total, countries.map(function (c) { const known = c.name && c.name !== "(unknown)"; return { name: known ? c.name : "Not known", count: c.count, dim: !known }; }));
     const devices = { Phone: 0, Tablet: 0, Computer: 0, "Not known": 0 };
     sizes.forEach(function (s) { devices[{ phone: "Phone", largephone: "Phone", tablet: "Tablet", desktop: "Computer", desktophd: "Computer" }[s.id] || "Not known"] += s.count; });
-    drawList("statsDevices", Object.keys(devices).map(function (name) { return { name: name, count: devices[name] }; })
-        .filter(function (d) { return d.count; }).sort(function (a, b) { return b.count - a.count; }));
+    drawList("statsDevices", total, Object.keys(devices).map(function (name) { return { name: name, count: devices[name], dim: name === "Not known" }; }).filter(function (d) { return d.count; }));
 }
-function drawList(id, rows) {
-    const most = Math.max(...rows.map(function (r) { return r.count; }));
-    $(id).replaceChildren(...rows.map(function (r) {
-        const li = document.createElement("li"), name = document.createElement("span"), count = document.createElement("span"), bar = document.createElement("i");
+// The length of each bar is its share of all visits. What isn't known is grey.
+function drawList(id, total, rows) {
+    rows.sort(function (a, b) { return b.count - a.count; });
+    const items = rows.map(function (r, i) {
+        const li = document.createElement("li"), name = document.createElement("span"), share = document.createElement("span"), count = document.createElement("b"), bar = document.createElement("i");
+        const part = Math.min(100, r.count / total * 100);
         name.textContent = r.name;
+        share.textContent = part < 1 ? "under 1%" : Math.round(part) + "%";
         count.textContent = number(r.count);
-        bar.style.width = r.count / most * 100 + "%";
-        li.append(name, count, bar);
+        bar.style.width = part + "%";
+        if (r.dim) li.className = "dim";
+        li.hidden = i > 4;
+        li.append(bar, name, share, count);
         return li;
-    }));
+    });
+    $(id).replaceChildren(...items);
+    if (items.length > 5) {
+        const li = document.createElement("li"), more = document.createElement("button");
+        more.className = "link";
+        more.textContent = "Show " + (items.length - 5) + " more";
+        more.onclick = function () { items.forEach(function (one) { one.hidden = false; }); li.remove(); };
+        li.append(more);
+        $(id).append(li);
+    }
     $(id).parentElement.hidden = !rows.length;
 }
 
@@ -148,20 +195,28 @@ function drawList(id, rows) {
 let pointed = -1;
 function drawChart() {
     const most = Math.max(...bars.map(function (b) { return b.count; }));
-    // The top line is a round number: 2, 4, 10, 20, 40, 100…
-    let top = 2;
-    for (let i = 0; top < most; i++) top = [2, 4, 10][i % 3] * Math.pow(10, Math.floor(i / 3));
+    const best = bars.find(function (b) { return b.count === most; });
+    // The top line is a round number just above the highest bar
+    let top = [2, 4, 6, 8].find(function (n) { return n >= most; });
+    for (let ten = 10; !top; ten *= 10) top = [1, 1.2, 1.6, 2, 3, 4, 6, 8].map(function (n) { return Math.round(n * ten); }).find(function (n) { return n >= most; });
     $("chartTop").textContent = number(top);
     $("chartHalf").textContent = number(top / 2);
     $("chartBars").replaceChildren(...bars.map(function (b) {
         const slot = document.createElement("span"), bar = document.createElement("i");
         bar.style.height = b.count / top * 100 + "%";
+        if (b === best) bar.className = "most";
         slot.append(bar);
         return slot;
     }));
-    $("chartStart").textContent = bars[0].short;
-    $("chartEnd").textContent = statsDays === 365 ? bars[bars.length - 1].short : "Today";
-    const best = bars.find(function (b) { return b.count === most; });
+    // A few dates, counted back from today so the newest always has one
+    const step = Math.ceil(bars.length / 6);
+    $("chartDates").replaceChildren(...bars.map(function (b, i) {
+        const slot = document.createElement("span");
+        const back = bars.length - 1 - i;
+        if (back % step === 0) slot.textContent = b.short;
+        if (bars.length > 7 && back / step % 2) slot.className = "extra";   // left out on a phone
+        return slot;
+    }));
     $("chart").setAttribute("aria-label", "Visits from " + bars[0].label + " to " + bars[bars.length - 1].label + ". Most: " + visits(best.count) + ", " + best.label + ". Use the arrow keys to read each one.");
     $("chartTable").replaceChildren(...bars.slice().reverse().map(function (b) {
         const tr = document.createElement("tr"), when = document.createElement("td"), count = document.createElement("td");
@@ -170,7 +225,16 @@ function drawChart() {
         return tr;
     }));
     point(-1);
+    $("chartBest").textContent = number(most);
+    $("chartBest").style.bottom = most / top * 100 + "%";
+    over($("chartBest"), bars.indexOf(best));
 }
+// Centres a label over a bar, without leaving the chart
+function over(label, i) {
+    const slot = $("chartBars").children[i], room = $("chartBars").clientWidth - label.offsetWidth;
+    label.style.left = Math.max(0, Math.min(room, slot.offsetLeft + slot.offsetWidth / 2 - label.offsetWidth / 2)) + "px";
+}
+addEventListener("resize", function () { if (!$("chartBox").hidden && bars.length) over($("chartBest"), bars.findIndex(function (b) { return number(b.count) === $("chartBest").textContent; })); });
 function point(i) {
     const slots = $("chartBars").children, tip = $("chartTip");
     if (slots[pointed]) slots[pointed].classList.remove("on");
@@ -181,8 +245,7 @@ function point(i) {
     const count = document.createElement("b");
     count.textContent = visits(bars[i].count);
     tip.replaceChildren(count, " " + bars[i].label);
-    const room = $("chartBars").clientWidth - tip.offsetWidth;
-    tip.style.left = Math.max(0, Math.min(room, slots[i].offsetLeft + slots[i].offsetWidth / 2 - tip.offsetWidth / 2)) + "px";
+    over(tip, i);
 }
 const pointAt = function (e) {
     const box = $("chartBars").getBoundingClientRect();
