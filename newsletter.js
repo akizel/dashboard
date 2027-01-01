@@ -205,6 +205,12 @@ function emailHtml(post) {
         li: "margin:0 0 8px", a: "color:#8a1f3d", img: "display:block;max-width:100%;height:auto;border-radius:8px", hr: "border:0;border-top:2px dashed #8a1f3d;width:72px;margin:36px auto"
     };
     for (const tag in styles) box.querySelectorAll(tag).forEach(function (el) { el.setAttribute("style", styles[tag]); });
+    // Outlook shows a photo at its full size unless told how wide the letter is
+    box.querySelectorAll("img").forEach(function (img) {
+        const width = +img.getAttribute("width");
+        if (width) img.setAttribute("width", Math.min(width, 560));
+        img.removeAttribute("height");
+    });
     box.querySelectorAll('a[href^="/"]').forEach(function (a) { a.setAttribute("href", SITE + a.getAttribute("href")); });
     const safe = function (text) { const d = document.createElement("i"); d.textContent = text; return d.innerHTML.replace(/"/g, "&quot;"); };
     // Brevo fills in anything between double braces, so braces in the writing are written another way
