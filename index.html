@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer"/>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://raw.githubusercontent.com/akizel/my-website/ https://akiduggar.com; connect-src https://api.github.com/repos/akizel/my-website https://api.github.com/repos/akizel/my-website/ https://akiduggar.com https://api.brevo.com https://*.sibforms.com https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'"/>
 <title>Dashboard | Akhil Jain</title>
-<link rel="stylesheet" href="style.css?v=5"/>
+<link rel="stylesheet" href="style.css?v=7"/>
 </head>
 <body>
 
@@ -57,12 +57,14 @@
     <button class="link" id="deleteBtn">Delete</button>
     <button class="link" id="discardBtn">Undo my changes</button>
     <button class="link" id="hideBtn">Hide from site</button>
+    <button class="link" id="nowBtn">Publish now</button>
+    <button class="link" id="timeBtn">Schedule</button>
     <button class="btn" id="publishBtn">Publish</button>
   </div>
   <div id="news" class="news" role="status" hidden><p id="newsText"></p><button class="link" id="useNewer"></button></div>
   <div class="paper">
     <div class="details">
-      <div><label for="kind">Type</label><select id="kind"><option>Essay</option><option>Monthly reflection</option><option>Event</option></select></div>
+      <div><label for="kind">Category</label><select id="kind"></select><button class="link" id="editCats">Edit categories</button></div>
       <div><label for="date">Date</label><input type="date" id="date"/></div>
     </div>
     <textarea id="title" rows="1" placeholder="Title" aria-label="Title"></textarea>
@@ -193,6 +195,9 @@
   <h1>Settings</h1>
   <h2>Blog wording</h2>
   <form class="settings" data-fields="blog"></form>
+  <h2>Categories</h2>
+  <p>The labels you can give a post. Visitors can use them to filter your blog.</p>
+  <button class="btn plain" id="editCats2">Edit categories</button>
   <h2>This device</h2>
   <p>Signing out removes your GitHub, Brevo and inbox keys from this browser. Drafts stay on this device.</p>
   <button class="btn plain" id="signOut">Sign out</button>
@@ -207,8 +212,24 @@
   <div class="row"><button class="btn" value="yes" id="askYes"></button><button class="btn plain" value="no" formnovalidate>Cancel</button></div>
 </form></dialog>
 
+<dialog id="when" aria-labelledby="whenTitle"><form method="dialog">
+  <h2 id="whenTitle">When should it go live?</h2>
+  <label for="whenAt">Date and time</label>
+  <input type="datetime-local" id="whenAt" required/>
+  <p class="hint">Your site updates a few minutes after this time. You don't need to keep this page open.</p>
+  <div class="row"><button class="btn" value="yes">Schedule</button><button class="btn plain" value="no" formnovalidate>Cancel</button></div>
+</form></dialog>
+
+<dialog id="cats" aria-labelledby="catsTitle"><form method="dialog">
+  <h2 id="catsTitle">Categories</h2>
+  <p class="hint">New posts start with the first one. Renaming one changes it on every post that uses it.</p>
+  <ul id="catList"></ul>
+  <button type="button" class="link" id="addCat">Add a category</button>
+  <div class="row"><button class="btn" value="yes">Save</button><button class="btn plain" value="no" formnovalidate>Cancel</button></div>
+</form></dialog>
+
 <script src="clean.js?v=2"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=11"></script>
 <script src="newsletter.js?v=4"></script>
 <script src="inbox.js?v=2"></script>
 </body>
